@@ -16,13 +16,6 @@ export function updateDynamicHazards(level, timeSec) {
 export function drawObstaclesAndHazards(ctx, level, minY, maxY, timeSec) {
   const theme = level.theme;
 
-  // Boost currents
-  for (let i = 0; i < level.boosts.length; i++) {
-    const b = level.boosts[i];
-    if (b.y < minY || b.y > maxY) continue;
-    drawBoostPad(ctx, b, timeSec);
-  }
-
   // Dynamic hazard: Whirlpool eddies
   for (let i = 0; i < level.whirlpools.length; i++) {
     const w = level.whirlpools[i];
@@ -174,37 +167,6 @@ function drawWhirlpool(ctx, eddy, timeSec) {
   ctx.restore();
 }
 
-function drawBoostPad(ctx, boost, timeSec) {
-  ctx.save();
-  ctx.translate(boost.x, boost.y);
-  ctx.rotate(boost.angle);
-
-  const grad = ctx.createLinearGradient(-boost.length * 0.5, 0, boost.length * 0.5, 0);
-  grad.addColorStop(0, 'rgba(20, 184, 166, 0.05)');
-  grad.addColorStop(0.5, 'rgba(45, 212, 191, 0.35)');
-  grad.addColorStop(1, 'rgba(20, 184, 166, 0.05)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.roundRect(-boost.length * 0.5, -boost.width * 0.5, boost.length, boost.width, 14);
-  ctx.fill();
-
-  const phase = (timeSec * 2.5) % 1;
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let i = -1; i <= 1; i++) {
-    const offset = ((i + phase + 1.5) % 3 - 1.5) * 26;
-    const alpha = Math.max(0.2, 1 - Math.abs(offset) / (boost.length * 0.55));
-    ctx.strokeStyle = `rgba(167, 243, 208, ${alpha.toFixed(2)})`;
-    ctx.beginPath();
-    ctx.moveTo(offset - 7, -11);
-    ctx.lineTo(offset + 6, 0);
-    ctx.lineTo(offset - 7, 11);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function drawCheckpointGate(ctx, cp, timeSec) {
   ctx.save();
   ctx.strokeStyle = cp.cleared ? 'rgba(16, 185, 129, 0.85)' : 'rgba(251, 191, 36, 0.7)';
@@ -226,20 +188,22 @@ function drawCheckpointGate(ctx, cp, timeSec) {
     ctx.stroke();
   }
 
-  [cp.left, cp.right].forEach((pt) => {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.arc(pt.x + 2, pt.y + 3, 9, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = cp.cleared ? '#10b981' : '#f59e0b';
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-  });
-
+  drawCheckpointBuoy(ctx, cp.left, cp.cleared);
+  drawCheckpointBuoy(ctx, cp.right, cp.cleared);
   ctx.restore();
+}
+
+function drawCheckpointBuoy(ctx, pt, cleared) {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.arc(pt.x + 2, pt.y + 3, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = cleared ? '#10b981' : '#f59e0b';
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
 }

@@ -151,19 +151,27 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
     }
   }
 
-  // Boost current pads
-  for (let i = 0; i < level.boosts.length; i++) {
-    const b = level.boosts[i];
-    const dx = player.x - b.x;
-    const dy = player.y - b.y;
-    if (dx * dx + dy * dy < 66 * 66 && player.boostTimer <= 0.15) {
-      player.boostTimer = 1.1;
-      player.power = Math.min(player.maxPower, player.power + 26);
-      player.score += 50;
-      player.stretch = 1.12;
-      sound.playCheckpoint();
-      particles.emitSplash(player.x, player.y, 10, '#67e8f9');
-      if (callbacks.onBoost) callbacks.onBoost();
+  // Reusable Current Zones (position, direction, force strength, zone size)
+  if (level.currentZones) {
+    for (let i = 0; i < level.currentZones.length; i++) {
+      const z = level.currentZones[i];
+      const dx = player.x - z.x;
+      const dy = player.y - z.y;
+      const along = dx * z.dirX + dy * z.dirY;
+      const across = -dx * z.dirY + dy * z.dirX;
+      if (Math.abs(along) <= z.length * 0.5 && Math.abs(across) <= z.width * 0.5) {
+        player.vx += z.dirX * z.force * dt;
+        player.vy += z.dirY * z.force * dt;
+        if (player.boostTimer <= 0.15) {
+          player.boostTimer = 0.85;
+          player.power = Math.min(player.maxPower, player.power + 22);
+          player.score += 50;
+          player.stretch = 1.1;
+          sound.playCheckpoint();
+          particles.emitSplash(player.x, player.y, 8, '#7dd3fc');
+          if (callbacks.onBoost) callbacks.onBoost();
+        }
+      }
     }
   }
 

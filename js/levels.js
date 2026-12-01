@@ -41,39 +41,43 @@ export const LEVELS = [
     timeLimitSec: 0,
     requiredCheckpoints: 0,
     checkpointCount: 0,
-    boostCount: 4,
+    currentZoneCount: 5,
     rockCount: 24,
     logCount: 0,
     whirlpoolCount: 0,
     seed: 104729,
     theme: {
-      waterDeep: '#0c4a5e',
-      waterMid: '#136b7e',
-      waterShallow: '#218b98',
-      foamColor: 'rgba(232, 252, 255, 0.55)',
-      bankPrimary: '#1f4e37',
-      bankShore: '#6b7f6e',
-      bankEdge: '#94a396',
+      waterDeep: '#0c5273',
+      waterMid: '#15749c',
+      waterShallow: '#2596be',
+      foamColor: 'rgba(224, 247, 255, 0.56)',
+      highlightColor: 'rgba(186, 230, 253, 0.24)',
+      bankPrimary: '#1d4d35',
+      bankGrassPatch: '#255c40',
+      bankShore: '#7c8f79',
+      bankEdge: '#a2b39c',
       treePrimary: '#14532d',
       treeSecondary: '#166534',
       treeHighlight: '#22c55e',
+      bushColor: '#2d6a4f',
       rockBase: '#64748b',
       rockHighlight: '#94a3b8',
       rockShadow: '#334155',
       rockOutline: '#1e293b',
       rockAccent: '#4d7c0f',
     },
+    // Varying widths: wide open sections (410) and narrow passages (265)
     waypoints: [
-      { x: 0, y: 0, width: 360, current: 110 },
-      { x: 140, y: 1100, width: 350, current: 120 },
-      { x: 400, y: 2250, width: 340, current: 130 },
-      { x: 220, y: 3400, width: 340, current: 135 },
-      { x: -220, y: 4550, width: 345, current: 135 },
-      { x: -420, y: 5700, width: 335, current: 145 },
-      { x: -120, y: 6850, width: 350, current: 140 },
-      { x: 320, y: 8000, width: 340, current: 145 },
-      { x: 180, y: 9150, width: 355, current: 135 },
-      { x: 0, y: 10300, width: 375, current: 125 },
+      { x: 0, y: 0, width: 390, current: 110 },
+      { x: 150, y: 1100, width: 410, current: 118 },
+      { x: 410, y: 2250, width: 295, current: 132 },
+      { x: 210, y: 3400, width: 270, current: 142 },
+      { x: -240, y: 4550, width: 395, current: 128 },
+      { x: -430, y: 5700, width: 280, current: 148 },
+      { x: -110, y: 6850, width: 415, current: 135 },
+      { x: 330, y: 8000, width: 275, current: 150 },
+      { x: 170, y: 9150, width: 365, current: 135 },
+      { x: 0, y: 10300, width: 400, current: 125 },
     ],
   },
   {
@@ -86,22 +90,25 @@ export const LEVELS = [
     timeLimitSec: 75,
     requiredCheckpoints: 5,
     checkpointCount: 6,
-    boostCount: 5,
+    currentZoneCount: 6,
     rockCount: 28,
     logCount: 11,
     whirlpoolCount: 5,
     seed: 219437,
     theme: {
-      waterDeep: '#0a3b58',
-      waterMid: '#0e5879',
-      waterShallow: '#1b7f9e',
-      foamColor: 'rgba(240, 253, 255, 0.62)',
-      bankPrimary: '#3f3b21',
-      bankShore: '#78684b',
-      bankEdge: '#a89674',
-      treePrimary: '#713f12',
-      treeSecondary: '#854d0e',
-      treeHighlight: '#ca8a04',
+      waterDeep: '#094366',
+      waterMid: '#10648f',
+      waterShallow: '#1d8ab5',
+      foamColor: 'rgba(232, 250, 255, 0.62)',
+      highlightColor: 'rgba(186, 230, 253, 0.26)',
+      bankPrimary: '#204b31',
+      bankGrassPatch: '#295e3d',
+      bankShore: '#838c73',
+      bankEdge: '#a9b196',
+      treePrimary: '#15512b',
+      treeSecondary: '#1c6b39',
+      treeHighlight: '#4ade80',
+      bushColor: '#3f6212',
       rockBase: '#57534e',
       rockHighlight: '#78716c',
       rockShadow: '#292524',
@@ -109,18 +116,18 @@ export const LEVELS = [
       rockAccent: '#65a30d',
     },
     waypoints: [
-      { x: 0, y: 0, width: 340, current: 135 },
-      { x: -240, y: 1150, width: 325, current: 150 },
-      { x: -560, y: 2300, width: 310, current: 165 },
-      { x: -140, y: 3450, width: 315, current: 170 },
-      { x: 460, y: 4600, width: 300, current: 180 },
-      { x: 700, y: 5750, width: 295, current: 185 },
-      { x: 220, y: 6900, width: 315, current: 175 },
-      { x: -380, y: 8050, width: 300, current: 185 },
-      { x: -560, y: 9200, width: 300, current: 190 },
-      { x: -80, y: 10350, width: 315, current: 180 },
-      { x: 340, y: 11500, width: 325, current: 175 },
-      { x: 40, y: 12650, width: 350, current: 155 },
+      { x: 0, y: 0, width: 375, current: 135 },
+      { x: -240, y: 1150, width: 345, current: 150 },
+      { x: -560, y: 2300, width: 255, current: 170 },
+      { x: -140, y: 3450, width: 380, current: 162 },
+      { x: 460, y: 4600, width: 265, current: 185 },
+      { x: 700, y: 5750, width: 250, current: 190 },
+      { x: 220, y: 6900, width: 390, current: 170 },
+      { x: -380, y: 8050, width: 260, current: 188 },
+      { x: -560, y: 9200, width: 285, current: 192 },
+      { x: -80, y: 10350, width: 375, current: 178 },
+      { x: 340, y: 11500, width: 310, current: 175 },
+      { x: 40, y: 12650, width: 385, current: 155 },
     ],
   },
 ];
@@ -210,32 +217,41 @@ export function buildLevel(levelIndex) {
     });
   }
 
-  const boosts = [];
-  for (let b = 0; b < def.boostCount; b++) {
-    const t = 0.1 + (b / Math.max(1, def.boostCount)) * 0.78;
+  // Reusable Current Zones: position, direction, force strength, zone size
+  const currentZones = [];
+  for (let z = 0; z < def.currentZoneCount; z++) {
+    const t = 0.11 + (z / Math.max(1, def.currentZoneCount)) * 0.78;
     const idx = Math.min(samples.length - 3, Math.floor(t * samples.length));
     const s = samples[idx];
-    const offset = (rng() * 2 - 1) * (s.halfWidth * 0.42);
-    boosts.push({
+    const offset = (rng() * 2 - 1) * (s.halfWidth * 0.36);
+    currentZones.push({
+      id: z,
+      sampleIndex: idx,
       x: s.x + s.nx * offset,
       y: s.y + s.ny * offset,
+      dirX: s.tx,
+      dirY: s.ty,
       angle: s.angle,
-      length: 130,
-      width: 44,
+      force: 185 + z * 10,
+      length: 190,
+      width: 68,
     });
   }
 
+  // Playable river boulder obstacles
   const rocks = [];
   for (let r = 0; r < def.rockCount; r++) {
     const idx = safeStart + Math.floor(rng() * (safeEnd - safeStart));
     const s = samples[idx];
-    const radius = 16 + rng() * 14;
+    const radius = 15 + rng() * 14;
     const side = rng() < 0.5 ? -1 : 1;
-    const offset = side * (18 + rng() * Math.max(20, s.halfWidth - radius - 28));
+    const offset = side * (22 + rng() * Math.max(16, s.halfWidth - radius - 28));
     const x = s.x + s.nx * offset;
     const y = s.y + s.ny * offset;
 
     if (checkpoints.some((cp) => Math.hypot(cp.cx - x, cp.cy - y) < 105)) continue;
+    if (currentZones.some((cz) => Math.hypot(cz.x - x, cz.y - y) < 95)) continue;
+
     rocks.push({
       x,
       y,
@@ -247,51 +263,94 @@ export function buildLevel(levelIndex) {
     });
   }
 
+  // Drifting logs (Level 2)
   const logs = [];
   for (let l = 0; l < def.logCount; l++) {
     const idx = safeStart + Math.floor(rng() * (safeEnd - safeStart));
     const s = samples[idx];
-    const lateral = (rng() * 2 - 1) * (s.halfWidth * 0.45);
+    const lateral = (rng() * 2 - 1) * (s.halfWidth * 0.42);
     logs.push({
       sampleIndex: idx,
       baseLateral: lateral,
       x: s.x + s.nx * lateral,
       y: s.y + s.ny * lateral,
       angle: s.angle,
-      length: 62 + rng() * 22,
+      length: 60 + rng() * 22,
       radius: 9,
       driftPhase: rng() * Math.PI * 2,
-      driftAmp: 20 + rng() * 20,
+      driftAmp: 18 + rng() * 18,
       seed: rng() * 10,
     });
   }
 
+  // Whirlpools (Level 2)
   const whirlpools = [];
   for (let w = 0; w < def.whirlpoolCount; w++) {
     const t = 0.16 + (w / Math.max(1, def.whirlpoolCount)) * 0.7;
     const idx = Math.min(safeEnd, Math.floor(t * samples.length));
     const s = samples[idx];
-    const offset = (rng() * 2 - 1) * (s.halfWidth * 0.4);
+    const offset = (rng() * 2 - 1) * (s.halfWidth * 0.38);
     whirlpools.push({
       x: s.x + s.nx * offset,
       y: s.y + s.ny * offset,
-      radius: 56 + rng() * 12,
+      radius: 54 + rng() * 12,
       strength: 180,
       clockwise: rng() > 0.5,
     });
   }
 
+  // Pre-generated water ripples & specular highlights (zero per-frame allocations)
+  const waterDetails = [];
+  for (let i = 2; i < samples.length - 2; i += 2) {
+    const s = samples[i];
+    const lateral = (rng() * 2 - 1) * (s.halfWidth * 0.72);
+    waterDetails.push({
+      x: s.x + s.nx * lateral,
+      y: s.y + s.ny * lateral,
+      angle: s.angle,
+      tx: s.tx,
+      ty: s.ty,
+      kind: rng() > 0.45 ? 'ripple' : 'highlight',
+      size: 10 + rng() * 14,
+      phase: rng() * Math.PI * 2,
+    });
+  }
+
+  // Pre-generated shoreline rocks, vegetation, trees, and grass patches
   const bankProps = [];
-  for (let i = 0; i < samples.length; i += 2) {
+  for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
     [-1, 1].forEach((side) => {
-      if (rng() < 0.72) {
-        const distOut = s.halfWidth + 28 + rng() * 110;
+      // Natural shoreline rocks along river edges
+      if (rng() < 0.42) {
+        const edgeDist = s.halfWidth + 4 + rng() * 14;
+        bankProps.push({
+          x: s.x + s.nx * side * edgeDist,
+          y: s.y + s.ny * side * edgeDist,
+          radius: 6 + rng() * 8,
+          kind: 'edgeRock',
+        });
+      }
+
+      // Grassy vegetation & reeds near shoreline
+      if (rng() < 0.35) {
+        const bushDist = s.halfWidth + 16 + rng() * 26;
+        bankProps.push({
+          x: s.x + s.nx * side * bushDist,
+          y: s.y + s.ny * side * bushDist,
+          radius: 9 + rng() * 8,
+          kind: 'bush',
+        });
+      }
+
+      // Trees & deeper bank boulders every 2nd station
+      if (i % 2 === 0 && rng() < 0.78) {
+        const distOut = s.halfWidth + 34 + rng() * 125;
         bankProps.push({
           x: s.x + s.nx * side * distOut,
           y: s.y + s.ny * side * distOut,
-          radius: 16 + rng() * 18,
-          kind: rng() > 0.22 ? 'tree' : 'boulder',
+          radius: 17 + rng() * 18,
+          kind: rng() > 0.18 ? 'tree' : 'boulder',
         });
       }
     });
@@ -302,10 +361,11 @@ export function buildLevel(levelIndex) {
     samples,
     totalLength,
     checkpoints,
-    boosts,
+    currentZones,
     rocks,
     logs,
     whirlpools,
+    waterDetails,
     bankProps,
     finishSample: samples[samples.length - 8],
   };

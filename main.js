@@ -272,6 +272,15 @@ function bootstrap() {
       menuCanoe.angle = s.angle + Math.cos(timeSec * 1.1) * 0.14;
       menuCanoe.speed = 180;
       menuCanoe.strokePhase += dt * 7;
+      if (Math.random() < dt * 7) {
+        particles.emitWake(
+          menuCanoe.x - Math.cos(menuCanoe.angle) * 20,
+          menuCanoe.y - Math.sin(menuCanoe.angle) * 20,
+          -Math.cos(menuCanoe.angle) * 60,
+          -Math.sin(menuCanoe.angle) * 60
+        );
+      }
+      particles.update(dt);
       camera.x += (s.x - camera.x) * (1 - Math.exp(-3 * dt));
       camera.y += (s.y - camera.y) * (1 - Math.exp(-3 * dt));
       return;
@@ -380,7 +389,7 @@ function bootstrap() {
     const maxY = camera.y + halfH;
 
     const { startIdx, endIdx } = getVisibleSampleRange(level.samples, minY, maxY);
-    drawRiverEnvironment(ctx, level, startIdx, endIdx, timeSec);
+    drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, timeSec);
     drawObstaclesAndHazards(ctx, level, minY, maxY, timeSec);
     particles.draw(ctx);
 

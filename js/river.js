@@ -1,7 +1,7 @@
 /**
  * 2D River Environment Module.
  * Generates smooth Catmull-Rom river splines, locates canoes relative to banks,
- * and draws layered 2D water, flowing current lines, shoreline rocks, and trees.
+ * and draws layered 2D water, ripples, highlights, current zones, and shoreline vegetation.
  */
 
 function catmullRom(p0, p1, p2, p3, t) {
@@ -118,7 +118,7 @@ export function getVisibleSampleRange(samples, minY, maxY) {
   };
 }
 
-export function drawRiverEnvironment(ctx, level, startIdx, endIdx, timeSec) {
+export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, timeSec) {
   const { samples, theme } = level;
   if (endIdx <= startIdx) return;
 
@@ -142,13 +142,18 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, timeSec) {
     ctx.fill();
   };
 
-  drawChannelStrip(26, theme.bankEdge);
-  drawChannelStrip(10, theme.bankShore);
+  // Layered green bank apron, sandy shoreline, and blue water depth gradient
+  drawChannelStrip(32, theme.bankGrassPatch);
+  drawChannelStrip(22, theme.bankEdge);
+  drawChannelStrip(9, theme.bankShore);
   drawChannelStrip(0, theme.waterShallow);
-  drawChannelStrip(-22, theme.waterMid);
-  drawChannelStrip(-62, theme.waterDeep);
+  drawChannelStrip(-24, theme.waterMid);
+  drawChannelStrip(-64, theme.waterDeep);
 
-  // Animated 2D flowing current streaks
+  // Subtle shoreline foam border marking clear playable river boundaries
+  drawShorelineFoamEdge(ctx, samples, startIdx, endIdx, timeSec);
+
+  // Animated flowing water streaks
   ctx.save();
   ctx.strokeStyle = theme.foamColor;
   ctx.lineCap = 'round';
@@ -156,13 +161,13 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, timeSec) {
     const laneFactor = lane * 0.27;
     ctx.lineWidth = lane === 0 ? 2.4 : 1.5;
     for (let i = startIdx; i < endIdx - 1; i += 2) {
-      const phase = ((i * 0.4 + lane * 1.7 - timeSec * 4.2) % 4 + 4) % 4;
+      const phase = (((i * 0.4 + lane * 1.7 - timeSec * 4.2) % 4) + 4) % 4;
       if (phase < 1.35) {
         const s0 = samples[i];
         const s1 = samples[i + 1];
         const off0 = s0.halfWidth * laneFactor;
         const off1 = s1.halfWidth * laneFactor;
-        ctx.globalAlpha = 0.24 + (1 - Math.abs(laneFactor)) * 0.25;
+        ctx.globalAlpha = 0.22 + (1 - Math.abs(laneFactor)) * 0.24;
         ctx.beginPath();
         ctx.moveTo(s0.x + s0.nx * off0, s0.y + s0.ny * off0);
         ctx.lineTo(s1.x + s1.nx * off1, s1.y + s1.ny * off1);
@@ -172,9 +177,117 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, timeSec) {
   }
   ctx.restore();
 
+  // Pre-generated water ripples & subtle sunlit highlights
+  drawWaterRipplesAndHighlights(ctx, level.waterDetails, theme, minY, maxY, timeSec);
+
+  // Reusable Current Zones with subtle blue directional indicators
+  drawCurrentZones(ctx, level.currentZones, minY, maxY, timeSec);
+
   // Start & Finish banners
   drawRiverBanner(ctx, samples[4], 'START', '#10b981');
   drawRiverBanner(ctx, level.finishSample, 'FINISH', '#f59e0b');
+}
+
+function drawShorelineFoamEdge(ctx, samples, startIdx, endIdx, timeSec) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(224, 247, 255, 0.28)';
+  ctx.lineWidth = 2;
+  const wave = Math.sin(timeSec * 2.5) * 1.6;
+
+  for (let side = -1; side <= 1; side += 2) {
+    ctx.beginPath();
+    for (let i = startIdx; i <= endIdx; i++) {
+      const s = samples[i];
+      const offset = s.halfWidth - 3 + wave * side;
+      const x = s.x + s.nx * side * offset;
+      const y = s.y + s.ny * side * offset;
+      if (i === startIdx) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawWaterRipplesAndHighlights(ctx, details, theme, minY, maxY, timeSec) {
+  if (!details) return;
+  ctx.save();
+  for (let i = 0; i < details.length; i++) {
+    const d = details[i];
+    if (d.y < minY || d.y > maxY) continue;
+
+    // Gentle downstream cyclic drift
+    const cycle = ((timeSec * 0.45 + d.phase) % 1 + 1) % 1;
+    const drift = cycle * 26;
+    const px = d.x + d.tx * drift;
+    const py = d.y + d.ty * drift;
+    const fade = Math.sin(cycle * Math.PI);
+
+    if (d.kind === 'ripple') {
+      ctx.globalAlpha = fade * 0.34;
+      ctx.strokeStyle = theme.foamColor;
+      ctx.lineWidth = 1.4;
+      const r = d.size * (0.45 + cycle * 0.65);
+      ctx.beginPath();
+      ctx.ellipse(px, py, r, r * 0.48, d.angle, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.globalAlpha = fade * 0.28;
+      ctx.fillStyle = theme.highlightColor;
+      ctx.beginPath();
+      ctx.ellipse(px, py, d.size * 1.15, d.size * 0.26, d.angle, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawCurrentZones(ctx, currentZones, minY, maxY, timeSec) {
+  if (!currentZones) return;
+  for (let i = 0; i < currentZones.length; i++) {
+    const zone = currentZones[i];
+    if (zone.y < minY - 120 || zone.y > maxY + 120) continue;
+
+    ctx.save();
+    ctx.translate(zone.x, zone.y);
+    ctx.rotate(zone.angle);
+
+    const halfL = zone.length * 0.5;
+    const halfW = zone.width * 0.5;
+
+    // Subtle blue current zone ribbon
+    const grad = ctx.createLinearGradient(-halfL, 0, halfL, 0);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
+    grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.24)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.04)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(-halfL, -halfW, zone.length, zone.width, 18);
+    ctx.fill();
+
+    // Subtle blue outer boundary trace
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.26)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Animated downstream blue directional chevrons
+    const phase = (timeSec * 2.3) % 1;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let c = -1; c <= 1; c++) {
+      const offset = ((c + phase + 1.5) % 3 - 1.5) * (zone.length * 0.25);
+      const alpha = Math.max(0.18, 0.72 - Math.abs(offset) / halfL);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(offset - 8, -13);
+      ctx.lineTo(offset + 7, 0);
+      ctx.lineTo(offset - 8, 13);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
 }
 
 function drawRiverBanner(ctx, sample, label, color) {
@@ -194,18 +307,8 @@ function drawRiverBanner(ctx, sample, label, color) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  [
-    { x: lx, y: ly },
-    { x: rx, y: ry },
-  ].forEach((pt) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-  });
+  drawBannerBuoy(ctx, lx, ly, color);
+  drawBannerBuoy(ctx, rx, ry, color);
 
   ctx.translate(sample.x, sample.y);
   ctx.rotate(sample.angle - Math.PI * 0.5);
@@ -221,14 +324,25 @@ function drawRiverBanner(ctx, sample, label, color) {
   ctx.restore();
 }
 
+function drawBannerBuoy(ctx, x, y, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+}
+
 export function drawShorelineProps(ctx, props, theme, minX, maxX, minY, maxY) {
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     if (p.y < minY || p.y > maxY || p.x < minX || p.x > maxX) continue;
     ctx.save();
     ctx.translate(p.x, p.y);
+
     if (p.kind === 'tree') {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.beginPath();
       ctx.arc(4, 5, p.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -247,6 +361,26 @@ export function drawShorelineProps(ctx, props, theme, minX, maxX, minY, maxY) {
       ctx.globalAlpha = 0.45;
       ctx.beginPath();
       ctx.arc(-p.radius * 0.25, -p.radius * 0.25, p.radius * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'bush') {
+      ctx.fillStyle = theme.bushColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.arc(p.radius * 0.55, p.radius * 0.2, p.radius * 0.68, 0, Math.PI * 2);
+      ctx.arc(-p.radius * 0.45, p.radius * 0.25, p.radius * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'edgeRock') {
+      ctx.fillStyle = theme.rockShadow;
+      ctx.beginPath();
+      ctx.arc(1.5, 2, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.rockBase;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.rockHighlight;
+      ctx.beginPath();
+      ctx.arc(-p.radius * 0.24, -p.radius * 0.24, p.radius * 0.38, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.fillStyle = theme.rockShadow;
