@@ -271,7 +271,9 @@ function bootstrap() {
       menuCanoe.y = s.y + s.ny * sway;
       menuCanoe.angle = s.angle + Math.cos(timeSec * 1.1) * 0.14;
       menuCanoe.speed = 180;
+      menuCanoe.animState = 'paddle_forward';
       menuCanoe.strokePhase += dt * 7;
+      menuCanoe.paddleSide = Math.sin(menuCanoe.strokePhase * 0.5) >= 0 ? 1 : -1;
       if (Math.random() < dt * 7) {
         particles.emitWake(
           menuCanoe.x - Math.cos(menuCanoe.angle) * 20,
@@ -311,8 +313,8 @@ function bootstrap() {
     elapsedSec += dt;
     updateDynamicHazards(level, timeSec);
 
-    updatePlayerControls(player, input, dt, sound, particles, (combo) => {
-      ui.showCallout(`Rhythm Surge x${combo}!`, 0.95);
+    updatePlayerControls(player, input, dt, sound, particles, () => {
+      ui.showCallout('Power Paddle!', 0.9);
     });
 
     stepPhysics(player, level, dt, sound, particles, {
@@ -320,7 +322,7 @@ function bootstrap() {
         camera.shake = Math.min(1, camera.shake + shake);
         if (dmg >= 10) ui.showCallout(`Hull Hit (-${dmg}%)`, 0.9);
       },
-      onBoost: () => ui.showCallout('Current Boost (+50)', 0.95),
+      onBoost: () => ui.showCallout('Current Zone (+50)', 0.95),
       onCheckpoint: (count, total) => ui.showCallout(`Gate Cleared (${count}/${total})`, 1.05),
     });
 

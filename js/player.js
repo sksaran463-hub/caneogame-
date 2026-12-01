@@ -1,6 +1,31 @@
 /**
- * 2D Canoe Player Entity, Controls, Paddle Timing Mechanic, and Canvas 2D Sprite Renderer.
+ * 2D Canoe Player Entity, Animation State Machine, Controls,
+ * Rotation-Aware Collision Dimensions, and Reusable Canvas 2D Player Renderer.
  */
+
+export const AnimState = {
+  IDLE: 'idle',
+  PADDLE_LEFT: 'paddle_left',
+  PADDLE_RIGHT: 'paddle_right',
+  PADDLE_FORWARD: 'paddle_forward',
+  POWER_PADDLE: 'power_paddle',
+};
+
+export const MOVEMENT_CONFIG = {
+  forwardAccel: 255,
+  maxSpeed: 340,
+  boostAccel: 220,
+  boostImpulse: 95,
+  boostMaxSpeed: 440,
+  boostDuration: 0.75,
+  boostCooldown: 2.0,
+  waterDragLongitudinal: 1.18,
+  waterDragLateral: 5.8,
+  baseTurnAccel: 7.4,
+  angularDamping: 6.4,
+  minTurnEffectiveness: 0.48,
+  maxTurnEffectiveness: 1.15,
+};
 
 export function createPlayer(startSample) {
   return {
@@ -11,22 +36,30 @@ export function createPlayer(startSample) {
     angle: startSample.angle,
     angularVel: 0,
     speed: 0,
-    length: 56,
+
+    // Exact 2D top-down proportions & rotation-aware collision capsule
+    length: 58,
     width: 22,
-    radius: 15,
+    radius: 10.5,
+    hullEndOffset: 16,
+    hullEndRadius: 7.5,
 
     hull: 100,
     maxHull: 100,
     power: 100,
     maxPower: 100,
 
-    // Paddle timing rhythm (0..1 cycle; sweet spot is 0.35..0.65)
-    timingPhase: 0,
-    timingCombo: 0,
+    // Kept at neutral 0.5 for HUD compatibility
+    timingPhase: 0.5,
 
+    // Animation state & rocking/stroke parameters
+    animState: AnimState.IDLE,
+    paddleSide: 1,
     strokePhase: 0,
     strokeCooldown: 0,
+    rockAngle: 0,
     boostTimer: 0,
+    boostCooldown: 0,
     hitFlash: 0,
     invulnTimer: 0,
     stretch: 1,
@@ -40,195 +73,343 @@ export function createPlayer(startSample) {
   };
 }
 
-export function isTimingSweetSpot(player) {
-  return player.timingPhase >= 0.34 && player.timingPhase <= 0.66;
-}
-
-export function updatePlayerControls(player, input, dt, sound, particles, onTimingBoost) {
-  if (player.finished || player.capsized) return;
+export function updatePlayerControls(player, input, dt, sound, particles, onPowerBoost) {
+  if (player.finished || player.capsized) {
+    player.animState = AnimState.IDLE;
+    return;
+  }
 
   if (player.strokeCooldown > 0) player.strokeCooldown = Math.max(0, player.strokeCooldown - dt);
   if (player.boostTimer > 0) player.boostTimer = Math.max(0, player.boostTimer - dt);
+  if (player.boostCooldown > 0) player.boostCooldown = Math.max(0, player.boostCooldown - dt);
   if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt);
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   player.stretch += (1 - player.stretch) * (1 - Math.exp(-10 * dt));
 
-  // Advance paddle rhythm timing indicator
-  player.timingPhase = (player.timingPhase + dt * 1.25) % 1;
-
-  // Steering (A/Left, D/Right)
-  const steer = (input.held.right ? 1 : 0) - (input.held.left ? 1 : 0);
-  const speedScale = Math.max(0.65, Math.min(1.25, 0.65 + (player.speed / 350) * 0.55));
-  player.angularVel += steer * 9.2 * speedScale * dt;
-  player.angularVel *= Math.exp(-6.2 * dt);
-  player.angle += player.angularVel * dt;
-
   const fwdX = Math.cos(player.angle);
   const fwdY = Math.sin(player.angle);
 
-  // Power paddle (SPACE): burst surge when power meter has charge
-  const powerActive = input.held.power && player.power > 5;
-  if (input.justPressed.power && player.power >= 20) {
-    const sweet = isTimingSweetSpot(player);
-    const impulse = sweet ? 125 : 80;
-    player.vx += fwdX * impulse;
-    player.vy += fwdY * impulse;
-    player.power = Math.max(0, player.power - 22);
-    player.boostTimer = Math.max(player.boostTimer, sweet ? 0.9 : 0.45);
-    player.stretch = 1.14;
-    if (sweet) {
-      player.timingCombo += 1;
-      player.score += 25 * Math.min(4, player.timingCombo);
-      if (onTimingBoost) onTimingBoost(player.timingCombo);
-    } else {
-      player.timingCombo = 0;
-    }
+  // Speed-dependent steering: slower at rest, responsive at cruising speed, slightly steadier at top speed
+  const speedNorm = Math.min(1.2, player.speed / MOVEMENT_CONFIG.maxSpeed);
+  const turnEffectiveness =
+    MOVEMENT_CONFIG.minTurnEffectiveness +
+    (MOVEMENT_CONFIG.maxTurnEffectiveness - MOVEMENT_CONFIG.minTurnEffectiveness) *
+      Math.min(1, speedNorm * 1.15);
+
+  const steer = (input.held.right ? 1 : 0) - (input.held.left ? 1 : 0);
+  player.angularVel += steer * MOVEMENT_CONFIG.baseTurnAccel * turnEffectiveness * dt;
+  player.angularVel *= Math.exp(-MOVEMENT_CONFIG.angularDamping * dt);
+  player.angle += player.angularVel * dt;
+
+  // Subtle hull rocking from turning torque
+  const targetRock = steer * (0.1 + speedNorm * 0.06);
+  player.rockAngle += (targetRock - player.rockAngle) * (1 - Math.exp(-8 * dt));
+
+  // Power paddle (SPACE): temporary boost with cooldown to prevent unlimited boosting
+  if ((input.justPressed.power || input.held.power) && player.boostCooldown <= 0 && player.boostTimer <= 0) {
+    player.boostTimer = MOVEMENT_CONFIG.boostDuration;
+    player.boostCooldown = MOVEMENT_CONFIG.boostCooldown;
+    player.vx += fwdX * MOVEMENT_CONFIG.boostImpulse;
+    player.vy += fwdY * MOVEMENT_CONFIG.boostImpulse;
+    player.stretch = 1.13;
     if (sound) sound.playPaddle(true);
     if (particles) {
       particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 8, '#67e8f9');
     }
+    if (onPowerBoost) onPowerBoost();
   }
 
-  if (powerActive) {
-    player.power = Math.max(0, player.power - 28 * dt);
-    player.vx += fwdX * 320 * dt;
-    player.vy += fwdY * 320 * dt;
-  } else {
-    player.power = Math.min(player.maxPower, player.power + 16 * dt);
+  const isBoosting = player.boostTimer > 0;
+  if (isBoosting) {
+    player.vx += fwdX * MOVEMENT_CONFIG.boostAccel * dt;
+    player.vy += fwdY * MOVEMENT_CONFIG.boostAccel * dt;
   }
+
+  // Reflect boost availability/cooldown cleanly on HUD power meter
+  player.power =
+    player.boostCooldown > 0
+      ? Math.max(0, Math.min(100, (1 - player.boostCooldown / MOVEMENT_CONFIG.boostCooldown) * 100))
+      : 100;
 
   // Forward paddle (W / Up)
-  if (input.held.paddle || powerActive) {
-    const thrust = powerActive ? 240 : 215;
-    player.vx += fwdX * thrust * dt;
-    player.vy += fwdY * thrust * dt;
-    player.strokePhase += dt * (powerActive ? 15 : 10.5);
+  if (input.held.paddle) {
+    player.vx += fwdX * MOVEMENT_CONFIG.forwardAccel * dt;
+    player.vy += fwdY * MOVEMENT_CONFIG.forwardAccel * dt;
+  }
 
+  // Connect movement states to Phase 04 PlayerRenderer animations
+  if (isBoosting) {
+    player.animState = AnimState.POWER_PADDLE;
+    player.strokePhase += dt * 15;
+    player.paddleSide = Math.sin(player.strokePhase * 0.5) >= 0 ? 1 : -1;
+  } else if (input.held.paddle) {
+    player.animState = AnimState.PADDLE_FORWARD;
+    player.strokePhase += dt * 10.5;
+    player.paddleSide = steer !== 0 ? steer : Math.sin(player.strokePhase * 0.5) >= 0 ? 1 : -1;
+  } else if (steer < 0) {
+    player.animState = AnimState.PADDLE_LEFT;
+    player.strokePhase += dt * 8.5;
+    player.paddleSide = -1;
+  } else if (steer > 0) {
+    player.animState = AnimState.PADDLE_RIGHT;
+    player.strokePhase += dt * 8.5;
+    player.paddleSide = 1;
+  } else {
+    player.animState = AnimState.IDLE;
+    player.strokePhase += (Math.round(player.strokePhase / Math.PI) * Math.PI - player.strokePhase) * Math.min(1, dt * 4);
+  }
+
+  if (input.held.paddle || isBoosting) {
     if (player.strokeCooldown <= 0) {
-      player.strokeCooldown = powerActive ? 0.24 : 0.34;
-      if (sound) sound.playPaddle(powerActive);
+      player.strokeCooldown = isBoosting ? 0.22 : 0.34;
+      if (sound) sound.playPaddle(isBoosting);
       if (particles) {
-        particles.emitWake(player.x - fwdX * 14, player.y - fwdY * 14, -fwdX * 85, -fwdY * 85);
+        particles.emitWake(player.x - fwdX * 18, player.y - fwdY * 18, -fwdX * 85, -fwdY * 85);
       }
     }
-  }
-
-  // Rhythmic W tap timing bonus
-  if (input.justPressed.paddle && player.strokeCooldown <= 0.18) {
-    const sweet = isTimingSweetSpot(player);
-    player.vx += fwdX * (sweet ? 54 : 30);
-    player.vy += fwdY * (sweet ? 54 : 30);
-    player.stretch = 1.08;
-    if (sweet) {
-      player.score += 15;
+  } else if (steer !== 0 && player.strokeCooldown <= 0) {
+    player.strokeCooldown = 0.42;
+    if (particles) {
+      particles.emitWake(player.x - fwdX * 16, player.y - fwdY * 16, -fwdX * 50, -fwdY * 50);
     }
   }
 }
 
-export function drawPlayerCanoe(ctx, canoe, timeSec) {
-  ctx.save();
-  ctx.translate(canoe.x, canoe.y);
-  ctx.rotate(canoe.angle);
+/**
+ * Reusable Canvas 2D top-down wooden canoe sprite renderer.
+ * Zero per-frame object allocations; supports all animation states and screen DPR.
+ */
+export class PlayerRenderer {
+  draw(ctx, canoe, timeSec) {
+    const halfLen = canoe.length * 0.5;
+    const halfBeam = canoe.width * 0.5;
+    const speedRatio = Math.min(1.35, canoe.speed / 340);
 
-  const stretch = canoe.stretch || 1;
-  const squash = 1 / Math.max(0.78, stretch);
-  ctx.scale(stretch, squash);
+    const isIdle = canoe.animState === AnimState.IDLE;
+    const isPower = canoe.animState === AnimState.POWER_PADDLE || canoe.boostTimer > 0;
+    const idleBob = isIdle ? Math.sin(timeSec * 2.4) * 0.025 : 0;
+    const rockWave = Math.sin(timeSec * (isIdle ? 2.1 : 6.5)) * (isIdle ? 0.02 : 0.035);
+    const totalRock = (canoe.rockAngle || 0) + rockWave;
 
-  const halfLen = canoe.length * 0.5;
-  const halfBeam = canoe.width * 0.5;
-  const speedRatio = Math.min(1.3, canoe.speed / 340);
+    const stretch = (canoe.stretch || 1) + idleBob;
+    const squash = (1 / Math.max(0.78, stretch)) * (1 - Math.abs(totalRock) * 0.22);
 
-  // 2D bow wake ripples
-  if (canoe.speed > 35) {
-    const ripple = Math.sin(timeSec * 11) * 1.8;
-    ctx.strokeStyle = `rgba(224, 247, 250, ${(0.25 + speedRatio * 0.25).toFixed(2)})`;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(halfLen - 2, 0);
-    ctx.quadraticCurveTo(0, -halfBeam - 9 - speedRatio * 9 + ripple, -halfLen - 16 * speedRatio, -halfBeam - 16 * speedRatio);
-    ctx.moveTo(halfLen - 2, 0);
-    ctx.quadraticCurveTo(0, halfBeam + 9 + speedRatio * 9 - ripple, -halfLen - 16 * speedRatio, halfBeam + 16 * speedRatio);
+    ctx.save();
+    ctx.translate(canoe.x, canoe.y);
+    ctx.rotate(canoe.angle);
+
+    // 1. Water wake behind and along the bow (in canoe local space before hull rock)
+    this._drawWaterWake(ctx, halfLen, halfBeam, speedRatio, isPower, timeSec);
+
+    ctx.scale(stretch, squash);
+    ctx.translate(0, totalRock * 8);
+
+    // 2. Natural water drop shadow
+    ctx.save();
+    ctx.translate(-3.5, 5.5);
+    ctx.fillStyle = 'rgba(2, 16, 24, 0.34)';
+    this._traceHull(ctx, halfLen, halfBeam);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Outer wooden cedar hull
+    const hullGrad = ctx.createLinearGradient(0, -halfBeam, 0, halfBeam);
+    hullGrad.addColorStop(0, '#92400e');
+    hullGrad.addColorStop(0.28, '#d97706');
+    hullGrad.addColorStop(0.5, '#f59e0b');
+    hullGrad.addColorStop(0.72, '#d97706');
+    hullGrad.addColorStop(1, '#78350f');
+
+    ctx.fillStyle = canoe.hitFlash > 0 ? '#ffffff' : hullGrad;
+    this._traceHull(ctx, halfLen, halfBeam);
+    ctx.fill();
+
+    // Gunwale trim
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = canoe.hitFlash > 0 ? '#fecaca' : '#fde68a';
     ctx.stroke();
+
+    // Outer dark waterline edge
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#291003';
+    ctx.stroke();
+
+    // 4. Recessed wooden interior & floor planking
+    ctx.fillStyle = canoe.hitFlash > 0 ? '#fee2e2' : '#451a03';
+    this._traceHull(ctx, halfLen * 0.78, halfBeam * 0.68);
+    ctx.fill();
+
+    // Subtle interior wood plank lines
+    if (canoe.hitFlash <= 0) {
+      ctx.strokeStyle = 'rgba(217, 119, 6, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-halfLen * 0.56, -2.5);
+      ctx.lineTo(halfLen * 0.56, -2.5);
+      ctx.moveTo(-halfLen * 0.56, 2.5);
+      ctx.lineTo(halfLen * 0.56, 2.5);
+      ctx.stroke();
+    }
+
+    // 5. Bow & stern deck caps + slatted wooden seats + center yoke
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(halfLen * 0.94, 0);
+    ctx.lineTo(halfLen * 0.68, -halfBeam * 0.44);
+    ctx.lineTo(halfLen * 0.68, halfBeam * 0.44);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(-halfLen * 0.94, 0);
+    ctx.lineTo(-halfLen * 0.68, -halfBeam * 0.44);
+    ctx.lineTo(-halfLen * 0.68, halfBeam * 0.44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Visible interior seating (front seat, center thwart, rear paddler seat)
+    ctx.fillStyle = '#d6a66c';
+    ctx.strokeStyle = '#291003';
+    ctx.lineWidth = 1;
+    ctx.fillRect(halfLen * 0.28, -halfBeam * 0.54, 5.5, halfBeam * 1.08);
+    ctx.strokeRect(halfLen * 0.28, -halfBeam * 0.54, 5.5, halfBeam * 1.08);
+
+    ctx.fillRect(-halfLen * 0.24, -halfBeam * 0.58, 6.5, halfBeam * 1.16);
+    ctx.strokeRect(-halfLen * 0.24, -halfBeam * 0.58, 6.5, halfBeam * 1.16);
+
+    // Center carrying thwart
+    ctx.strokeStyle = '#e5be8a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(4, -halfBeam * 0.62);
+    ctx.lineTo(4, halfBeam * 0.62);
+    ctx.stroke();
+
+    // 6. Two-dimensional paddle & paddler arms
+    this._drawPaddleAndPaddler(ctx, canoe, halfBeam, isIdle, isPower);
+
+    ctx.restore();
   }
 
-  // Drop shadow
-  ctx.save();
-  ctx.translate(-3, 5);
-  ctx.fillStyle = 'rgba(3, 15, 22, 0.34)';
-  traceHull(ctx, halfLen, halfBeam);
-  ctx.fill();
-  ctx.restore();
+  _drawWaterWake(ctx, halfLen, halfBeam, speedRatio, isPower, timeSec) {
+    if (speedRatio < 0.08 && !isPower) return;
 
-  // Cedar hull
-  const hullGrad = ctx.createLinearGradient(0, -halfBeam, 0, halfBeam);
-  hullGrad.addColorStop(0, '#d97706');
-  hullGrad.addColorStop(0.5, '#fef3c7');
-  hullGrad.addColorStop(1, '#d97706');
-  ctx.fillStyle = canoe.hitFlash > 0 ? '#ffffff' : hullGrad;
-  traceHull(ctx, halfLen, halfBeam);
-  ctx.fill();
+    const ripple = Math.sin(timeSec * (isPower ? 15 : 10)) * 1.8;
+    const wakeLen = 14 + speedRatio * 24 + (isPower ? 12 : 0);
+    const wakeAlpha = Math.min(0.75, 0.2 + speedRatio * 0.35 + (isPower ? 0.18 : 0));
 
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = canoe.hitFlash > 0 ? '#fecaca' : '#1e293b';
-  ctx.stroke();
+    ctx.save();
+    ctx.lineCap = 'round';
 
-  // Inner cockpit
-  ctx.fillStyle = canoe.hitFlash > 0 ? '#fee2e2' : '#2c1810';
-  traceHull(ctx, halfLen * 0.74, halfBeam * 0.64);
-  ctx.fill();
+    // Bow V-wake lines
+    ctx.strokeStyle = isPower
+      ? `rgba(186, 230, 253, ${wakeAlpha.toFixed(2)})`
+      : `rgba(224, 247, 250, ${wakeAlpha.toFixed(2)})`;
+    ctx.lineWidth = isPower ? 2.8 : 2.1;
 
-  // Thwarts
-  ctx.strokeStyle = '#d6a66c';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(halfLen * 0.28, -halfBeam * 0.62);
-  ctx.lineTo(halfLen * 0.28, halfBeam * 0.62);
-  ctx.moveTo(-halfLen * 0.28, -halfBeam * 0.62);
-  ctx.lineTo(-halfLen * 0.28, halfBeam * 0.62);
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(halfLen - 2, 0);
+    ctx.quadraticCurveTo(0, -halfBeam - 7 - speedRatio * 8 + ripple, -halfLen - wakeLen, -halfBeam - 13 * speedRatio - 5);
+    ctx.moveTo(halfLen - 2, 0);
+    ctx.quadraticCurveTo(0, halfBeam + 7 + speedRatio * 8 - ripple, -halfLen - wakeLen, halfBeam + 13 * speedRatio + 5);
+    ctx.stroke();
 
-  // Animated paddle
-  const strokeCycle = Math.sin(canoe.strokePhase);
-  const side = Math.sin(canoe.strokePhase * 0.5) >= 0 ? 1 : -1;
-  const bladeSweep = strokeCycle * 12;
-  const paddleY = side * (halfBeam + 7);
+    // Trailing stern ripple arcs behind canoe
+    ctx.strokeStyle = `rgba(224, 247, 250, ${(wakeAlpha * 0.55).toFixed(2)})`;
+    ctx.lineWidth = 1.6;
+    const drift = (timeSec * 22) % 12;
+    for (let r = 0; r < 2; r++) {
+      const dist = halfLen + 8 + drift + r * 12;
+      ctx.beginPath();
+      ctx.arc(-dist, 0, 5 + r * 4 + speedRatio * 4, -0.75, 0.75);
+      ctx.stroke();
+    }
 
-  ctx.strokeStyle = '#fde68a';
-  ctx.lineWidth = 2.4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(4, -side * 3);
-  ctx.lineTo(bladeSweep - 2, paddleY);
-  ctx.stroke();
+    ctx.restore();
+  }
 
-  ctx.fillStyle = '#f59e0b';
-  ctx.beginPath();
-  ctx.ellipse(bladeSweep - 3, paddleY + side * 2.5, 5, 2.2, -0.2 * side, 0, Math.PI * 2);
-  ctx.fill();
+  _drawPaddleAndPaddler(ctx, canoe, halfBeam, isIdle, isPower) {
+    const side = canoe.paddleSide || 1;
+    const strokeSin = Math.sin(canoe.strokePhase);
+    const strokeAmp = isIdle ? 1.5 : isPower ? 15 : 12;
+    const bladeX = isIdle ? 3 : strokeSin * strokeAmp - 1;
+    const paddleOutY = isIdle ? side * (halfBeam + 3) : side * (halfBeam + 8);
+    const gripTopX = isIdle ? 2 : bladeX * 0.35 + 4;
+    const gripTopY = -side * 4.5;
+    const gripLowX = isIdle ? 2.5 : bladeX * 0.65 + 1;
+    const gripLowY = side * 4.5;
 
-  // Paddler lifejacket & helmet
-  ctx.fillStyle = '#ef4444';
-  ctx.beginPath();
-  ctx.ellipse(-2, 0, 6, 6.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
+    // Subtle water dip ripple under paddle blade during stroke
+    if (!isIdle && strokeSin < 0.2) {
+      ctx.strokeStyle = isPower ? 'rgba(125, 211, 252, 0.65)' : 'rgba(224, 247, 250, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bladeX - 2, paddleOutY + side * 2, 6.5 - strokeSin * 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-  ctx.fillStyle = '#fef3c7';
-  ctx.beginPath();
-  ctx.arc(1, 0, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+    // Paddler arms reaching toward paddle grips
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2, -side * 5.2);
+    ctx.lineTo(gripTopX, gripTopY);
+    ctx.moveTo(-2, side * 5.2);
+    ctx.lineTo(gripLowX, gripLowY);
+    ctx.stroke();
 
-  ctx.restore();
+    // Paddle wooden shaft
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(gripTopX + 2, gripTopY - side * 2);
+    ctx.lineTo(bladeX - 2, paddleOutY);
+    ctx.stroke();
+
+    // Paddle blade
+    ctx.fillStyle = isPower ? '#fbbf24' : '#d97706';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(bladeX - 3, paddleOutY + side * 2.5, 5.6, 2.5, -0.22 * side, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Paddler torso / red PFD lifejacket
+    ctx.fillStyle = canoe.hitFlash > 0 ? '#fca5a5' : '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(-2.5, 0, 5.8, 7.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Helmet / cap facing forward (+X) so bow orientation is immediately legible
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(0.5, 0, 4.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Forward helmet visor
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(3.5, 0, 2.2, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.fill();
+  }
+
+  _traceHull(ctx, halfLen, halfBeam) {
+    ctx.beginPath();
+    ctx.moveTo(halfLen, 0);
+    ctx.bezierCurveTo(halfLen * 0.48, -halfBeam, -halfLen * 0.48, -halfBeam, -halfLen, 0);
+    ctx.bezierCurveTo(-halfLen * 0.48, halfBeam, halfLen * 0.48, halfBeam, halfLen, 0);
+    ctx.closePath();
+  }
 }
 
-function traceHull(ctx, halfLen, halfBeam) {
-  ctx.beginPath();
-  ctx.moveTo(halfLen, 0);
-  ctx.bezierCurveTo(halfLen * 0.45, -halfBeam, -halfLen * 0.45, -halfBeam, -halfLen, 0);
-  ctx.bezierCurveTo(-halfLen * 0.45, halfBeam, halfLen * 0.45, halfBeam, halfLen, 0);
-  ctx.closePath();
+const sharedRenderer = new PlayerRenderer();
+
+export function drawPlayerCanoe(ctx, canoe, timeSec) {
+  sharedRenderer.draw(ctx, canoe, timeSec);
 }
