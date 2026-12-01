@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Canoe Challenge — River Racing Adventure</title>
+    <meta
+      name="description"
+      content="Canoe Challenge is a pure 2D top-down HTML5 Canvas canoe racing game with water currents, paddle timing, and two river courses."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="game-shell" class="game-shell">
+      <!-- Single Shared 2D HTML5 Canvas -->
+      <canvas id="game-canvas" aria-label="Canoe Challenge 2D river canvas"></canvas>
+
+      <!-- MAIN MENU SCREEN -->
+      <section id="screen-main-menu" class="menu-screen" aria-label="Main Menu">
+        <div class="menu-card menu-card-main">
+          <!-- Small 2D Canoe Illustration + Title Typography -->
+          <div class="menu-brand">
+            <svg
+              class="canoe-badge"
+              viewBox="0 0 220 56"
+              width="220"
+              height="56"
+              role="img"
+              aria-label="Top-down 2D cedar canoe illustration"
+            >
+              <path d="M 8 28 Q 45 14 82 28" fill="none" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+              <path d="M 16 34 Q 48 42 82 29" fill="none" stroke="#67e8f9" stroke-width="1.6" stroke-linecap="round" opacity="0.6" />
+              <path d="M 84 28 C 110 14 156 14 184 28 C 156 42 110 42 84 28 Z" fill="#d97706" stroke="#fef3c7" stroke-width="1.8" />
+              <path d="M 98 28 C 116 19 150 19 168 28 C 150 37 116 37 98 28 Z" fill="#2c1810" />
+              <line x1="126" y1="8" x2="138" y2="48" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round" />
+              <ellipse cx="139" cy="48" rx="5.5" ry="2.4" fill="#f59e0b" transform="rotate(-18 139 48)" />
+              <circle cx="132" cy="28" r="5.5" fill="#ef4444" stroke="#0f172a" stroke-width="1.4" />
+              <circle cx="135" cy="28" r="3.4" fill="#fef3c7" stroke="#0f172a" stroke-width="1.2" />
+            </svg>
+
+            <h1 class="menu-title">CANOE CHALLENGE</h1>
+            <p class="menu-subtitle">RIVER RACING ADVENTURE</p>
+          </div>
+
+          <nav class="menu-actions" aria-label="Main Menu Navigation">
+            <button id="btn-menu-play" type="button" class="btn btn-primary">Play Game</button>
+            <button id="btn-menu-levels" type="button" class="btn btn-secondary">Level Selection</button>
+            <button id="btn-menu-howto" type="button" class="btn btn-secondary">How to Play</button>
+            <button id="btn-menu-sound" type="button" class="btn btn-ghost">Sound: ON</button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- LEVEL SELECTION SCREEN -->
+      <section id="screen-level-select" class="menu-screen is-hidden" aria-label="Level Selection">
+        <div class="menu-card menu-card-wide">
+          <div class="panel-header">
+            <h2 class="panel-title">Level Selection</h2>
+            <p class="panel-subtitle">Complete River Training to unlock Rapid Challenge.</p>
+          </div>
+
+          <div class="level-grid">
+            <!-- LEVEL 1 -->
+            <article id="level-card-1" class="level-card">
+              <div class="level-card-top">
+                <span class="level-code">LEVEL 1</span>
+                <span class="level-status is-unlocked">Unlocked · Beginner</span>
+              </div>
+              <h3 class="level-name">RIVER TRAINING</h3>
+              <p class="level-desc">Static obstacles and basic water currents. Learn steering and paddle timing on a 1,800 m alpine river.</p>
+              <p id="level-1-record" class="level-record tabular-nums">Not completed yet</p>
+              <button id="btn-start-level-1" type="button" class="btn btn-primary">Play Level 1</button>
+            </article>
+
+            <!-- LEVEL 2 -->
+            <article id="level-card-2" class="level-card is-locked">
+              <div class="level-card-top">
+                <span class="level-code">LEVEL 2</span>
+                <span id="level-2-status" class="level-status">Locked · Complete Level 1 to Unlock</span>
+              </div>
+              <h3 class="level-name">RAPID CHALLENGE</h3>
+              <p class="level-desc">Medium difficulty with dynamic drifting logs, whirlpools, and dual objectives: finish within 75s and clear 5 of 6 checkpoints.</p>
+              <p id="level-2-record" class="level-record tabular-nums">Complete Level 1 first</p>
+              <button id="btn-start-level-2" type="button" class="btn btn-primary" disabled>Locked</button>
+            </article>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-levels-back" type="button" class="btn btn-secondary">Back</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOW TO PLAY SCREEN -->
+      <section id="screen-how-to-play" class="menu-screen is-hidden" aria-label="How to Play">
+        <div class="menu-card menu-card-wide">
+          <div class="panel-header">
+            <h2 class="panel-title">How to Play</h2>
+            <p class="panel-subtitle">Master river lines, paddle rhythm, and whitewater hazards.</p>
+          </div>
+
+          <div class="howto-layout">
+            <div class="howto-block">
+              <h3 class="howto-heading">Controls</h3>
+              <ul class="controls-list">
+                <li><kbd>W</kbd> / <kbd>UP</kbd> <span>Paddle forward</span></li>
+                <li><kbd>A</kbd> / <kbd>LEFT</kbd> <span>Turn left</span></li>
+                <li><kbd>D</kbd> / <kbd>RIGHT</kbd> <span>Turn right</span></li>
+                <li><kbd>SPACE</kbd> <span>Power paddle</span></li>
+                <li><kbd>ESC</kbd> <span>Pause</span></li>
+              </ul>
+            </div>
+
+            <div class="howto-block">
+              <h3 class="howto-heading">River Guide</h3>
+              <div class="guide-items">
+                <div class="guide-item">
+                  <strong>Paddling timing</strong>
+                  <p>Time your strokes or press Space when the Power bar marker crosses the center sweet spot for bonus speed and points.</p>
+                </div>
+                <div class="guide-item">
+                  <strong>Water currents</strong>
+                  <p>Downstream currents naturally push your canoe forward. Ride the central channel and teal boost chutes to build momentum.</p>
+                </div>
+                <div class="guide-item">
+                  <strong>Avoiding obstacles</strong>
+                  <p>Dodge river boulders, drifting logs, and swirling whirlpools. Impacts drain hull durability—at 0% your canoe capsizes.</p>
+                </div>
+                <div class="guide-item">
+                  <strong>Reaching the finish line</strong>
+                  <p>Cross the finish line intact in Level 1 to unlock Level 2, where you must also beat the clock and clear slalom checkpoints.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-howto-back" type="button" class="btn btn-secondary">Back</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GAMEPLAY HUD -->
+      <header id="hud-overlay" class="hud-overlay is-hidden" aria-live="polite">
+        <div class="hud-row">
+          <div class="hud-cluster">
+            <div class="hud-stat">
+              <span class="hud-label" id="hud-level">LEVEL 1 · RIVER TRAINING</span>
+              <span class="hud-value tabular-nums" id="hud-distance">0 / 1800 m</span>
+            </div>
+            <div class="hud-sep" aria-hidden="true"></div>
+            <div class="hud-stat">
+              <span class="hud-label" id="hud-timer-label">Time</span>
+              <span class="hud-value tabular-nums" id="hud-timer">00:00.0</span>
+            </div>
+            <div class="hud-sep" aria-hidden="true"></div>
+            <div class="hud-stat">
+              <span class="hud-label">Score</span>
+              <span class="hud-value tabular-nums" id="hud-score">0</span>
+            </div>
+            <div id="hud-objectives" class="hud-objective is-hidden">Gates 0/5 req</div>
+          </div>
+
+          <div class="hud-cluster">
+            <div class="hud-stat">
+              <span class="hud-label">Speed</span>
+              <span class="hud-value tabular-nums" id="hud-speed">0 kt</span>
+            </div>
+            <div class="hud-sep" aria-hidden="true"></div>
+            <div class="hud-meter">
+              <div class="hud-meter-top">
+                <span class="hud-label">Hull</span>
+                <span id="hud-hull-text" class="hud-meter-val tabular-nums">100%</span>
+              </div>
+              <div class="hud-track"><div id="hud-hull-fill" class="hud-fill hud-fill-hull"></div></div>
+            </div>
+            <div class="hud-meter">
+              <div class="hud-meter-top">
+                <span class="hud-label">Power &amp; Timing</span>
+              </div>
+              <div class="hud-track hud-track-timing">
+                <div class="hud-sweetspot"></div>
+                <div id="hud-power-fill" class="hud-fill hud-fill-power"></div>
+                <div id="hud-timing-cursor" class="hud-timing-cursor"></div>
+              </div>
+            </div>
+            <div class="hud-actions">
+              <button id="btn-hud-mute" type="button" class="hud-icon-btn" aria-label="Toggle Sound">
+                <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                </svg>
+                <svg id="icon-sound-off" class="is-hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="23" y1="9" x2="17" y2="15"></line>
+                  <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+              </button>
+              <button id="btn-hud-pause" type="button" class="hud-icon-btn" aria-label="Pause Game">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                  <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="hud-callout" class="hud-callout is-hidden"></div>
+
+        <!-- Mobile / Touch Controls -->
+        <div id="touch-controls" class="touch-controls">
+          <div class="touch-group">
+            <button id="touch-left" type="button" class="touch-btn" aria-label="Turn Left">Left</button>
+            <button id="touch-right" type="button" class="touch-btn" aria-label="Turn Right">Right</button>
+          </div>
+          <div class="touch-group">
+            <button id="touch-power" type="button" class="touch-btn touch-btn-accent" aria-label="Power Paddle">Power</button>
+            <button id="touch-paddle" type="button" class="touch-btn touch-btn-primary" aria-label="Paddle Forward">Paddle</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- PAUSE MODAL -->
+      <div id="modal-pause" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+        <div class="modal-box">
+          <h2 id="pause-heading" class="panel-title">Game Paused</h2>
+          <p class="panel-subtitle">Take a breather before returning to the current.</p>
+          <div class="modal-actions">
+            <button id="btn-pause-resume" type="button" class="btn btn-primary">Resume</button>
+            <button id="btn-pause-restart" type="button" class="btn btn-secondary">Restart Level</button>
+            <button id="btn-pause-menu" type="button" class="btn btn-ghost">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WIN / LOSE OUTCOME MODAL -->
+      <div id="modal-outcome" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="outcome-title">
+        <div class="modal-box">
+          <div id="outcome-kicker" class="outcome-kicker">LEVEL 1 · Victory</div>
+          <h2 id="outcome-title" class="panel-title">Finish Line Reached!</h2>
+          <p id="outcome-desc" class="panel-subtitle"></p>
+
+          <div class="outcome-stats">
+            <div class="outcome-stat">
+              <span class="hud-label">Score</span>
+              <span id="outcome-score" class="outcome-val tabular-nums">0</span>
+            </div>
+            <div class="outcome-stat">
+              <span class="hud-label">Time</span>
+              <span id="outcome-time" class="outcome-val tabular-nums">00:00.0</span>
+            </div>
+            <div class="outcome-stat">
+              <span class="hud-label">Best Time</span>
+              <span id="outcome-best" class="outcome-val tabular-nums">—</span>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-outcome-retry" type="button" class="btn btn-primary">Play Again</button>
+            <button id="btn-outcome-next" type="button" class="btn btn-secondary is-hidden">Play Level 2</button>
+            <button id="btn-outcome-menu" type="button" class="btn btn-ghost">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
