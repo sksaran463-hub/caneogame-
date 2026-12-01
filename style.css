@@ -509,33 +509,110 @@ kbd {
   background: var(--danger);
 }
 
+.hud-meter-timing {
+  min-width: 144px;
+}
+
 .hud-fill-power {
-  background: rgba(245, 158, 11, 0.85);
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: #38bdf8;
+  opacity: 0.9;
+  z-index: 1;
 }
 
 .hud-track-timing {
+  height: 9px;
+  background: rgba(239, 68, 68, 0.24);
+  border: 1px solid rgba(148, 210, 219, 0.28);
   overflow: visible;
+}
+
+.hud-goodzone {
+  position: absolute;
+  left: 28%;
+  width: 44%;
+  top: 0;
+  bottom: 0;
+  background: rgba(245, 158, 11, 0.36);
+  border-radius: 2px;
+  z-index: 1;
 }
 
 .hud-sweetspot {
   position: absolute;
-  left: 34%;
-  width: 32%;
+  left: 42%;
+  width: 16%;
   top: 0;
   bottom: 0;
-  background: rgba(16, 185, 129, 0.45);
-  z-index: 1;
+  background: rgba(16, 185, 129, 0.78);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+  border-radius: 2px;
+  z-index: 2;
 }
 
 .hud-timing-cursor {
   position: absolute;
-  top: -2px;
-  width: 3px;
-  height: 11px;
+  top: -3px;
+  width: 4px;
+  height: 13px;
   background: #ffffff;
   border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
   transform: translateX(-50%);
-  z-index: 2;
+  z-index: 3;
+  transition: background-color 100ms ease, box-shadow 100ms ease;
+}
+
+.hud-timing-cursor.is-perfect {
+  background: #6ee7b7;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.95);
+}
+
+.hud-timing-cursor.is-good {
+  background: #fde68a;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.9);
+}
+
+.hud-timing-cursor.is-poor {
+  background: #fca5a5;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+}
+
+.hud-timing-result {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-line);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.hud-timing-result.is-perfect {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.75);
+}
+
+.hud-timing-result.is-good {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.75);
+}
+
+.hud-timing-result.is-poor {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.75);
 }
 
 .hud-actions {
@@ -690,6 +767,14 @@ kbd {
   .hud-cluster {
     padding: 8px 10px;
     gap: 10px;
+  }
+
+  .hud-meter {
+    min-width: 88px;
+  }
+
+  .hud-meter-timing {
+    min-width: 114px;
   }
 }
 

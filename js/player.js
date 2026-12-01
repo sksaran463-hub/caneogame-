@@ -27,7 +27,40 @@ export const MOVEMENT_CONFIG = {
   maxTurnEffectiveness: 1.15,
 };
 
+export const TIMING_CONFIG = {
+  cycleDuration: 1.3,
+  perfectWidth: 0.16,
+  goodWidth: 0.44,
+  perfectImpulse: 108,
+  goodImpulse: 58,
+  poorImpulse: 0,
+  perfectAccelMult: 1.48,
+  goodAccelMult: 1.22,
+  poorAccelMult: 0.65,
+  perfectDuration: 0.45,
+  goodDuration: 0.36,
+  poorDuration: 0.28,
+  perfectScore: 60,
+  goodScore: 25,
+  poorScore: 0,
+  feedbackDuration: 0.75,
+};
+
+export function computeTimingPhase(clockSec) {
+  const dur = TIMING_CONFIG.cycleDuration;
+  const norm = ((clockSec % dur) + dur) % dur / dur;
+  return norm <= 0.5 ? norm * 2 : 2 - norm * 2;
+}
+
+export function evaluateTimingZone(phase) {
+  const dist = Math.abs(phase - 0.5);
+  if (dist <= TIMING_CONFIG.perfectWidth * 0.5) return 'perfect';
+  if (dist <= TIMING_CONFIG.goodWidth * 0.5) return 'good';
+  return 'poor';
+}
+
 export function createPlayer(startSample) {
+  const initialClock = 0.08;
   return {
     x: startSample.x,
     y: startSample.y,
@@ -49,8 +82,18 @@ export function createPlayer(startSample) {
     power: 100,
     maxPower: 100,
 
-    // Kept at neutral 0.5 for HUD compatibility
-    timingPhase: 0.5,
+    // Phase 06 continuous timing cycle & stroke feedback state
+    timingClock: initialClock,
+    timingPhase: computeTimingPhase(initialClock),
+    timingZone: '',
+    timingFeedback: '',
+    timingFeedbackTimer: 0,
+    timingFeedbackSeq: 0,
+    timingStreak: 0,
+    timingStrokes: { perfect: 0, good: 0, poor: 0 },
+    strokeBonusTimer: 0,
+    strokeAccelMult: 1,
+    strokeAnimTimer: 0,
 
     // Animation state & rocking/stroke parameters
     animState: AnimState.IDLE,
@@ -77,6 +120,23 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
   if (player.finished || player.capsized) {
     player.animState = AnimState.IDLE;
     return;
+  }
+
+  // Advance continuous timing meter cycle using delta time
+  player.timingClock += dt;
+  player.timingPhase = computeTimingPhase(player.timingClock);
+
+  if (player.timingFeedbackTimer > 0) {
+    player.timingFeedbackTimer = Math.max(0, player.timingFeedbackTimer - dt);
+  }
+  if (player.strokeBonusTimer > 0) {
+    player.strokeBonusTimer = Math.max(0, player.strokeBonusTimer - dt);
+    if (player.strokeBonusTimer === 0) {
+      player.strokeAccelMult = 1;
+    }
+  }
+  if (player.strokeAnimTimer > 0) {
+    player.strokeAnimTimer = Math.max(0, player.strokeAnimTimer - dt);
   }
 
   if (player.strokeCooldown > 0) player.strokeCooldown = Math.max(0, player.strokeCooldown - dt);
@@ -131,10 +191,64 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
       ? Math.max(0, Math.min(100, (1 - player.boostCooldown / MOVEMENT_CONFIG.boostCooldown) * 100))
       : 100;
 
-  // Forward paddle (W / Up)
+  // Timed forward stroke evaluation: exactly once per press of W / UP (holding does not repeat)
+  if (input.justPressed.paddle) {
+    const zone = evaluateTimingZone(player.timingPhase);
+    player.timingZone = zone;
+    player.timingFeedbackTimer = TIMING_CONFIG.feedbackDuration;
+    player.timingFeedbackSeq += 1;
+    player.strokeAnimTimer = 0.24;
+
+    if (zone === 'perfect') {
+      player.timingFeedback = 'PERFECT!';
+      player.timingStreak += 1;
+      player.timingStrokes.perfect += 1;
+      player.vx += fwdX * TIMING_CONFIG.perfectImpulse;
+      player.vy += fwdY * TIMING_CONFIG.perfectImpulse;
+      player.strokeAccelMult = TIMING_CONFIG.perfectAccelMult;
+      player.strokeBonusTimer = TIMING_CONFIG.perfectDuration;
+      player.score += TIMING_CONFIG.perfectScore;
+      player.stretch = Math.max(player.stretch, 1.08);
+      player.strokeCooldown = 0.24;
+      if (sound) sound.playPaddle(true);
+      if (particles) {
+        particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 6, '#34d399');
+      }
+    } else if (zone === 'good') {
+      player.timingFeedback = 'GOOD!';
+      player.timingStreak += 1;
+      player.timingStrokes.good += 1;
+      player.vx += fwdX * TIMING_CONFIG.goodImpulse;
+      player.vy += fwdY * TIMING_CONFIG.goodImpulse;
+      player.strokeAccelMult = TIMING_CONFIG.goodAccelMult;
+      player.strokeBonusTimer = TIMING_CONFIG.goodDuration;
+      player.score += TIMING_CONFIG.goodScore;
+      player.stretch = Math.max(player.stretch, 1.04);
+      player.strokeCooldown = 0.28;
+      if (sound) sound.playPaddle(false);
+      if (particles) {
+        particles.emitWake(player.x - fwdX * 18, player.y - fwdY * 18, -fwdX * 95, -fwdY * 95);
+      }
+    } else {
+      player.timingFeedback = 'MISS!';
+      player.timingStreak = 0;
+      player.timingStrokes.poor += 1;
+      player.strokeAccelMult = TIMING_CONFIG.poorAccelMult;
+      player.strokeBonusTimer = TIMING_CONFIG.poorDuration;
+      player.strokeCooldown = 0.34;
+      if (sound) sound.playPaddle(false);
+      if (particles) {
+        particles.emitWake(player.x - fwdX * 18, player.y - fwdY * 18, -fwdX * 55, -fwdY * 55);
+      }
+    }
+  }
+
+  // Continuous forward paddle (W / Up) scaled by active stroke timing window
+  const activePaddle = input.held.paddle || player.strokeAnimTimer > 0;
   if (input.held.paddle) {
-    player.vx += fwdX * MOVEMENT_CONFIG.forwardAccel * dt;
-    player.vy += fwdY * MOVEMENT_CONFIG.forwardAccel * dt;
+    const accelMult = player.strokeBonusTimer > 0 ? player.strokeAccelMult : 1;
+    player.vx += fwdX * MOVEMENT_CONFIG.forwardAccel * accelMult * dt;
+    player.vy += fwdY * MOVEMENT_CONFIG.forwardAccel * accelMult * dt;
   }
 
   // Connect movement states to Phase 04 PlayerRenderer animations
@@ -142,9 +256,10 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
     player.animState = AnimState.POWER_PADDLE;
     player.strokePhase += dt * 15;
     player.paddleSide = Math.sin(player.strokePhase * 0.5) >= 0 ? 1 : -1;
-  } else if (input.held.paddle) {
+  } else if (activePaddle) {
     player.animState = AnimState.PADDLE_FORWARD;
-    player.strokePhase += dt * 10.5;
+    const strokeSpeed = player.strokeBonusTimer > 0 && player.timingZone === 'perfect' ? 13.5 : 10.5;
+    player.strokePhase += dt * strokeSpeed;
     player.paddleSide = steer !== 0 ? steer : Math.sin(player.strokePhase * 0.5) >= 0 ? 1 : -1;
   } else if (steer < 0) {
     player.animState = AnimState.PADDLE_LEFT;

@@ -5,6 +5,7 @@
  */
 
 import { LEVELS, getBestScore, getBestTime, isLevelUnlocked } from './levels.js';
+import { TIMING_CONFIG } from './player.js';
 
 export function formatTime(seconds) {
   const safe = Math.max(0, seconds);
@@ -57,7 +58,11 @@ export class UIController {
     this.elHudHullText = document.getElementById('hud-hull-text');
     this.elHudHullFill = document.getElementById('hud-hull-fill');
     this.elHudPowerFill = document.getElementById('hud-power-fill');
+    this.elHudGoodZone = document.getElementById('hud-goodzone');
+    this.elHudSweetSpot = document.getElementById('hud-sweetspot');
     this.elHudTimingCursor = document.getElementById('hud-timing-cursor');
+    this.elHudTimingResult = document.getElementById('hud-timing-result');
+    this.elHudTimingAccuracy = document.getElementById('hud-timing-accuracy');
     this.elHudCallout = document.getElementById('hud-callout');
     this.btnHudMute = document.getElementById('btn-hud-mute');
     this.btnHudPause = document.getElementById('btn-hud-pause');
@@ -81,7 +86,21 @@ export class UIController {
     this.btnOutcomeMenu = document.getElementById('btn-outcome-menu');
 
     this._bindOnce();
+    this._syncTimingZones();
     this.refreshLevelSelect();
+  }
+
+  _syncTimingZones() {
+    if (this.elHudGoodZone) {
+      const gw = TIMING_CONFIG.goodWidth * 100;
+      this.elHudGoodZone.style.left = `${(50 - gw * 0.5).toFixed(1)}%`;
+      this.elHudGoodZone.style.width = `${gw.toFixed(1)}%`;
+    }
+    if (this.elHudSweetSpot) {
+      const pw = TIMING_CONFIG.perfectWidth * 100;
+      this.elHudSweetSpot.style.left = `${(50 - pw * 0.5).toFixed(1)}%`;
+      this.elHudSweetSpot.style.width = `${pw.toFixed(1)}%`;
+    }
   }
 
   _bindOnce() {
@@ -170,6 +189,11 @@ export class UIController {
     this.elHudLevel.textContent = `${level.code} · ${level.name}`;
     this.elHudTimerLabel.textContent = level.timeLimitSec > 0 ? 'Time Left' : 'Time';
     this.elHudObjectives.classList.toggle('is-hidden', level.requiredCheckpoints === 0);
+    if (this.elHudTimingResult) this.elHudTimingResult.classList.add('is-hidden');
+    if (this.elHudTimingAccuracy) this.elHudTimingAccuracy.textContent = '—';
+    this._cache.accuracy = '—';
+    this._cache.timingFeedbackVisible = false;
+    this._cache.timingSeq = 0;
     this.clearCallout();
   }
 
@@ -280,5 +304,35 @@ export class UIController {
     }
 
     this.elHudTimingCursor.style.left = `${(player.timingPhase * 100).toFixed(1)}%`;
+
+    const showFeedback = player.timingFeedbackTimer > 0 && Boolean(player.timingFeedback);
+    if (showFeedback) {
+      if (this._cache.timingSeq !== player.timingFeedbackSeq || !this._cache.timingFeedbackVisible) {
+        this._cache.timingSeq = player.timingFeedbackSeq;
+        this._cache.timingFeedbackVisible = true;
+        this.elHudTimingResult.textContent = player.timingFeedback;
+        this.elHudTimingResult.classList.remove('is-hidden', 'is-perfect', 'is-good', 'is-poor');
+        this.elHudTimingResult.classList.add(`is-${player.timingZone}`);
+        this.elHudTimingCursor.classList.remove('is-perfect', 'is-good', 'is-poor');
+        this.elHudTimingCursor.classList.add(`is-${player.timingZone}`);
+      }
+    } else if (this._cache.timingFeedbackVisible) {
+      this._cache.timingFeedbackVisible = false;
+      this.elHudTimingResult.classList.add('is-hidden');
+      this.elHudTimingCursor.classList.remove('is-perfect', 'is-good', 'is-poor');
+    }
+
+    if (player.timingStrokes) {
+      const total =
+        player.timingStrokes.perfect + player.timingStrokes.good + player.timingStrokes.poor;
+      const accStr =
+        total > 0
+          ? `${Math.round(((player.timingStrokes.perfect + player.timingStrokes.good * 0.65) / total) * 100)}%`
+          : '—';
+      if (this._cache.accuracy !== accStr) {
+        this._cache.accuracy = accStr;
+        this.elHudTimingAccuracy.textContent = accStr;
+      }
+    }
   }
 }

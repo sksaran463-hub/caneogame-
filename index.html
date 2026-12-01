@@ -122,7 +122,7 @@
               <div class="guide-items">
                 <div class="guide-item">
                   <strong>Paddling timing</strong>
-                  <p>Time your strokes or press Space when the Power bar marker crosses the center sweet spot for bonus speed and points.</p>
+                  <p>Press <kbd>W</kbd> or <kbd>UP</kbd> as the timing cursor crosses the center green zone for PERFECT! or GOOD! stroke propulsion, and press <kbd>SPACE</kbd> for a Power Paddle burst.</p>
                 </div>
                 <div class="guide-item">
                   <strong>Water currents</strong>
@@ -180,14 +180,17 @@
               </div>
               <div class="hud-track"><div id="hud-hull-fill" class="hud-fill hud-fill-hull"></div></div>
             </div>
-            <div class="hud-meter">
+            <div class="hud-meter hud-meter-timing">
               <div class="hud-meter-top">
-                <span class="hud-label">Power &amp; Timing</span>
+                <span class="hud-label">Timing</span>
+                <span id="hud-timing-accuracy" class="hud-meter-val tabular-nums">—</span>
               </div>
-              <div class="hud-track hud-track-timing">
-                <div class="hud-sweetspot"></div>
-                <div id="hud-power-fill" class="hud-fill hud-fill-power"></div>
+              <div class="hud-track hud-track-timing" aria-label="Paddle timing meter">
+                <div id="hud-goodzone" class="hud-goodzone"></div>
+                <div id="hud-sweetspot" class="hud-sweetspot"></div>
+                <div id="hud-power-fill" class="hud-fill hud-fill-power" title="Power Paddle readiness"></div>
                 <div id="hud-timing-cursor" class="hud-timing-cursor"></div>
+                <div id="hud-timing-result" class="hud-timing-result is-hidden"></div>
               </div>
             </div>
             <div class="hud-actions">
