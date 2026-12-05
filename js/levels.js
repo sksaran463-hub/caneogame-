@@ -95,25 +95,27 @@ export const LEVELS = [
     logCount: 11,
     whirlpoolCount: 5,
     seed: 219437,
+    isRapids: true,
     theme: {
-      waterDeep: '#094366',
-      waterMid: '#10648f',
-      waterShallow: '#1d8ab5',
-      foamColor: 'rgba(232, 250, 255, 0.62)',
-      highlightColor: 'rgba(186, 230, 253, 0.26)',
-      bankPrimary: '#204b31',
-      bankGrassPatch: '#295e3d',
-      bankShore: '#838c73',
-      bankEdge: '#a9b196',
-      treePrimary: '#15512b',
-      treeSecondary: '#1c6b39',
+      waterDeep: '#062f4f',
+      waterMid: '#0b4f78',
+      waterShallow: '#1576a3',
+      waterThalweg: '#042138',
+      foamColor: 'rgba(240, 252, 255, 0.74)',
+      highlightColor: 'rgba(186, 230, 253, 0.34)',
+      bankPrimary: '#163828',
+      bankGrassPatch: '#1d4733',
+      bankShore: '#6f7b74',
+      bankEdge: '#919e96',
+      treePrimary: '#124224',
+      treeSecondary: '#185930',
       treeHighlight: '#4ade80',
-      bushColor: '#3f6212',
-      rockBase: '#57534e',
-      rockHighlight: '#78716c',
-      rockShadow: '#292524',
-      rockOutline: '#1c1917',
-      rockAccent: '#65a30d',
+      bushColor: '#365314',
+      rockBase: '#475569',
+      rockHighlight: '#94a3b8',
+      rockShadow: '#1e293b',
+      rockOutline: '#0f172a',
+      rockAccent: '#4d7c0f',
     },
     waypoints: [
       { x: 0, y: 0, width: 375, current: 135 },
@@ -463,6 +465,64 @@ export function buildLevel(levelIndex) {
     });
   }
 
+  // Level 2 visual rapid environment sections (A-E) generated with isolated PRNG
+  // so Level 1 and all Level 2 gameplay obstacle/hazard coordinates stay bit-for-bit untouched.
+  const rapidDetails = [];
+  if (def.id === 1) {
+    const rapidRng = createRng(def.seed + 7777);
+
+    // 1. Pre-generated turbulent whitewater foam waves, eddies & whitecaps across Sections A-E
+    for (let i = 3; i < samples.length - 3; i++) {
+      const s = samples[i];
+      const prog = s.progress;
+      const inEntry = prog < 0.16;
+      const inFastCurrent = prog >= 0.16 && prog < 0.38;
+      const inRockyRapids = prog >= 0.38 && prog < 0.64;
+      const inWhirlpoolRegion = prog >= 0.64 && prog < 0.84;
+
+      const density = inEntry ? 1 : inFastCurrent ? 2 : inRockyRapids ? 3 : inWhirlpoolRegion ? 2 : 2;
+      const speedScale = inEntry ? 1.05 : inFastCurrent ? 1.38 : inRockyRapids ? 1.45 : inWhirlpoolRegion ? 1.25 : 1.42;
+
+      for (let k = 0; k < density; k++) {
+        const lat = (rapidRng() * 2 - 1) * (s.halfWidth * 0.82);
+        let kind = 'whitecap';
+        if (inRockyRapids && rapidRng() < 0.52) kind = 'foamWave';
+        else if (inWhirlpoolRegion && rapidRng() < 0.45) kind = 'turbulence';
+        else if ((inFastCurrent || prog >= 0.84) && rapidRng() < 0.48) kind = 'foamWave';
+        else if (rapidRng() < 0.25) kind = 'turbulence';
+
+        rapidDetails.push({
+          x: s.x + s.nx * lat,
+          y: s.y + s.ny * lat,
+          angle: s.angle + (rapidRng() - 0.5) * 0.22,
+          tx: s.tx,
+          ty: s.ty,
+          kind,
+          size: 9 + rapidRng() * 14,
+          phase: rapidRng() * Math.PI * 2,
+          speedScale,
+        });
+      }
+
+      // 2. Natural rocky riverbank outcrops along rapid narrows & Rocky Rapids gorge
+      if (i % 2 === 0) {
+        for (let side = -1; side <= 1; side += 2) {
+          const rockChance = inRockyRapids ? 0.72 : s.halfWidth < 155 ? 0.62 : 0.34;
+          if (rapidRng() < rockChance) {
+            const bankOffset = s.halfWidth + 7 + rapidRng() * 16;
+            bankProps.push({
+              x: s.x + s.nx * side * bankOffset,
+              y: s.y + s.ny * side * bankOffset,
+              radius: 10 + rapidRng() * 12,
+              angle: s.angle + (rapidRng() - 0.5) * 0.8,
+              kind: 'cliffRock',
+            });
+          }
+        }
+      }
+    }
+  }
+
   return {
     ...def,
     samples,
@@ -473,6 +533,7 @@ export function buildLevel(levelIndex) {
     logs,
     whirlpools,
     waterDetails,
+    rapidDetails,
     bankProps,
     finishSample: samples[samples.length - 8],
   };

@@ -152,38 +152,69 @@ function drawLog(ctx, log, timeSec) {
 function drawWhirlpool(ctx, eddy, timeSec) {
   ctx.save();
   ctx.translate(eddy.x, eddy.y);
-  ctx.rotate(timeSec * (eddy.clockwise ? 2.4 : -2.4));
 
-  ctx.strokeStyle = 'rgba(103, 232, 249, 0.38)';
-  ctx.lineWidth = 1.8;
-  ctx.setLineDash([8, 8]);
+  const dir = eddy.clockwise ? 1 : -1;
+
+  // Subtle dark vortex basin + outer pull-boundary eddy ring
+  ctx.fillStyle = 'rgba(4, 24, 38, 0.24)';
+  ctx.beginPath();
+  ctx.arc(0, 0, eddy.radius * 0.94, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(timeSec * 2.5 * dir);
+
+  ctx.strokeStyle = 'rgba(103, 232, 249, 0.48)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([9, 8]);
   ctx.beginPath();
   ctx.arc(0, 0, eddy.radius, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
+  // Concentric circular foam rings communicating vortex pull
+  ctx.strokeStyle = 'rgba(224, 247, 255, 0.34)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, eddy.radius * 0.72, 0.2, Math.PI * 1.45);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, eddy.radius * 0.48, Math.PI * 0.7, Math.PI * 1.9);
+  ctx.stroke();
+
   for (let arm = 0; arm < 3; arm++) {
     ctx.save();
     ctx.rotate((arm * Math.PI * 2) / 3);
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let t = 0.15; t <= 1; t += 0.08) {
-      const r = t * eddy.radius * 0.85;
-      const a = t * 2.5 * (eddy.clockwise ? 1 : -1);
+      const r = t * eddy.radius * 0.86;
+      const a = t * 2.6 * dir;
       const px = Math.cos(a) * r;
       const py = Math.sin(a) * r;
       if (t <= 0.2) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+
+    // Small foam droplet orbiting along the outer spiral arm
+    const dropR = eddy.radius * 0.78;
+    const dropA = 2.1 * dir;
+    ctx.fillStyle = 'rgba(240, 252, 255, 0.8)';
+    ctx.beginPath();
+    ctx.arc(Math.cos(dropA) * dropR, Math.sin(dropA) * dropR, 2.3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
-  ctx.fillStyle = 'rgba(4, 24, 38, 0.72)';
+  ctx.fillStyle = 'rgba(2, 18, 30, 0.84)';
   ctx.beginPath();
-  ctx.arc(0, 0, eddy.radius * 0.22, 0, Math.PI * 2);
+  ctx.arc(0, 0, eddy.radius * 0.23, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.6)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
   ctx.restore();
 }
 
