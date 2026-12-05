@@ -152,10 +152,13 @@ export function getVisibleSampleRange(samples, minY, maxY) {
   let endIdx = 0;
   for (let i = 0; i < samples.length; i++) {
     const sy = samples[i].y;
-    if (sy >= minY - 240 && sy <= maxY + 240) {
+    if (sy >= minY - 260 && sy <= maxY + 260) {
       if (i < startIdx) startIdx = i;
       if (i > endIdx) endIdx = i;
     }
+  }
+  if (endIdx < startIdx) {
+    return { startIdx: 0, endIdx: Math.min(samples.length - 1, 24) };
   }
   return {
     startIdx: Math.max(0, startIdx - 3),
@@ -167,21 +170,38 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
   const { samples, theme } = level;
   if (endIdx <= startIdx) return;
 
+  const capDist = 700;
+  const sFirst = samples[0];
+  const sLast = samples[samples.length - 1];
+
   const drawChannelStrip = (widthOffset, fillStyle) => {
     ctx.fillStyle = fillStyle;
     ctx.beginPath();
+    if (startIdx === 0) {
+      const w0 = sFirst.halfWidth + widthOffset;
+      ctx.moveTo(sFirst.x - sFirst.tx * capDist - sFirst.nx * w0, sFirst.y - sFirst.ty * capDist - sFirst.ny * w0);
+    }
     for (let i = startIdx; i <= endIdx; i++) {
       const s = samples[i];
       const lx = s.x - s.nx * (s.halfWidth + widthOffset);
       const ly = s.y - s.ny * (s.halfWidth + widthOffset);
-      if (i === startIdx) ctx.moveTo(lx, ly);
+      if (i === startIdx && startIdx !== 0) ctx.moveTo(lx, ly);
       else ctx.lineTo(lx, ly);
+    }
+    if (endIdx === samples.length - 1) {
+      const wN = sLast.halfWidth + widthOffset;
+      ctx.lineTo(sLast.x + sLast.tx * capDist - sLast.nx * wN, sLast.y + sLast.ty * capDist - sLast.ny * wN);
+      ctx.lineTo(sLast.x + sLast.tx * capDist + sLast.nx * wN, sLast.y + sLast.ty * capDist + sLast.ny * wN);
     }
     for (let i = endIdx; i >= startIdx; i--) {
       const s = samples[i];
       const rx = s.x + s.nx * (s.halfWidth + widthOffset);
       const ry = s.y + s.ny * (s.halfWidth + widthOffset);
       ctx.lineTo(rx, ry);
+    }
+    if (startIdx === 0) {
+      const w0 = sFirst.halfWidth + widthOffset;
+      ctx.lineTo(sFirst.x - sFirst.tx * capDist + sFirst.nx * w0, sFirst.y - sFirst.ty * capDist + sFirst.ny * w0);
     }
     ctx.closePath();
     ctx.fill();
@@ -229,44 +249,61 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
   // Reusable Current Zones with strength-scaled water streaks, ripples, and directional chevrons
   drawCurrentZones(ctx, level.currentZones, minY, maxY, timeSec);
 
-  // Start & Finish banners
-  drawRiverBanner(ctx, samples[4], 'START', '#10b981');
-  drawRiverBanner(ctx, level.finishSample, 'FINISH', '#f59e0b');
+  // Start & Finish banners (culled when far outside viewport)
+  const startBanner = samples[4];
+  if (startBanner && startBanner.y >= minY - 120 && startBanner.y <= maxY + 120) {
+    drawRiverBanner(ctx, startBanner, 'START', '#10b981');
+  }
+  if (level.finishSample && level.finishSample.y >= minY - 120 && level.finishSample.y <= maxY + 120) {
+    drawRiverBanner(ctx, level.finishSample, 'FINISH', '#f59e0b');
+  }
 }
 
 function drawShorelineFoamEdge(ctx, samples, startIdx, endIdx, timeSec) {
   ctx.save();
   const wave = Math.sin(timeSec * 2.5) * 1.6;
+  const capDist = 700;
+  const sFirst = samples[0];
+  const sLast = samples[samples.length - 1];
+
+  const traceShoreLine = (side, edgeBias) => {
+    ctx.beginPath();
+    if (startIdx === 0) {
+      const off0 = sFirst.halfWidth + edgeBias;
+      ctx.moveTo(
+        sFirst.x - sFirst.tx * capDist + sFirst.nx * side * off0,
+        sFirst.y - sFirst.ty * capDist + sFirst.ny * side * off0
+      );
+    }
+    for (let i = startIdx; i <= endIdx; i++) {
+      const s = samples[i];
+      const offset = s.halfWidth + edgeBias;
+      const x = s.x + s.nx * side * offset;
+      const y = s.y + s.ny * side * offset;
+      if (i === startIdx && startIdx !== 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    if (endIdx === samples.length - 1) {
+      const offN = sLast.halfWidth + edgeBias;
+      ctx.lineTo(
+        sLast.x + sLast.tx * capDist + sLast.nx * side * offN,
+        sLast.y + sLast.ty * capDist + sLast.ny * side * offN
+      );
+    }
+    ctx.stroke();
+  };
 
   // Crisp subtle bank-lip shadow separating playable water from shoreline
   ctx.strokeStyle = 'rgba(11, 34, 24, 0.32)';
   ctx.lineWidth = 2.6;
   for (let side = -1; side <= 1; side += 2) {
-    ctx.beginPath();
-    for (let i = startIdx; i <= endIdx; i++) {
-      const s = samples[i];
-      const offset = s.halfWidth + 1.5;
-      const x = s.x + s.nx * side * offset;
-      const y = s.y + s.ny * side * offset;
-      if (i === startIdx) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
+    traceShoreLine(side, 1.5);
   }
 
   ctx.strokeStyle = 'rgba(224, 247, 255, 0.34)';
   ctx.lineWidth = 2;
   for (let side = -1; side <= 1; side += 2) {
-    ctx.beginPath();
-    for (let i = startIdx; i <= endIdx; i++) {
-      const s = samples[i];
-      const offset = s.halfWidth - 3.5 + wave * side;
-      const x = s.x + s.nx * side * offset;
-      const y = s.y + s.ny * side * offset;
-      if (i === startIdx) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
+    traceShoreLine(side, -3.5 + wave * side);
   }
   ctx.restore();
 }

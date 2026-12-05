@@ -125,6 +125,51 @@ function createInputController() {
   };
 }
 
+export function computeCameraZoom(viewportW, viewportH) {
+  return Math.max(0.68, Math.min(1.08, Math.min(viewportW, viewportH) / 760));
+}
+
+export function updateGameplayCamera(camera, player, level, viewportW, viewportH, dt) {
+  const halfViewW = (viewportW * 0.5) / camera.zoom;
+  const halfViewH = (viewportH * 0.5) / camera.zoom;
+
+  // Smooth velocity look-ahead prevents sudden camera snaps on sharp turns or collisions
+  const maxLookX = Math.min(72, halfViewW * 0.2);
+  const maxLookY = Math.min(88, halfViewH * 0.22);
+  const desiredLookX = Math.max(-maxLookX, Math.min(maxLookX, player.vx * 0.22));
+  const desiredLookY = Math.max(-maxLookY, Math.min(maxLookY, player.vy * 0.24));
+  const lookSmooth = 1 - Math.exp(-3.5 * dt);
+  camera.lookX += (desiredLookX - camera.lookX) * lookSmooth;
+  camera.lookY += (desiredLookY - camera.lookY) * lookSmooth;
+
+  // Blend slightly toward local river centerline while keeping the canoe safely centered in viewport
+  const idx = Math.max(0, Math.min(level.samples.length - 1, player.sampleIndex));
+  const riverSample = level.samples[idx];
+  const rawTargetX = (player.x + camera.lookX) * 0.84 + riverSample.x * 0.16;
+  const maxOffsetX = Math.min(85, halfViewW * 0.28);
+  const targetX = Math.max(player.x - maxOffsetX, Math.min(player.x + maxOffsetX, rawTargetX));
+
+  // Clamp vertically inside extended river world without pushing canoe out of central playable band
+  const firstY = level.samples[0].y - 620;
+  const lastY = level.samples[level.samples.length - 1].y + 620;
+  let targetY = player.y + camera.lookY;
+  if (lastY - firstY > halfViewH * 2) {
+    const worldMinY = firstY + halfViewH;
+    const worldMaxY = lastY - halfViewH;
+    const clampedWorldY = Math.max(worldMinY, Math.min(worldMaxY, targetY));
+    const maxOffsetY = Math.min(100, halfViewH * 0.28);
+    targetY = Math.max(player.y - maxOffsetY, Math.min(player.y + maxOffsetY, clampedWorldY));
+  }
+
+  const followSmooth = 1 - Math.exp(-7.2 * dt);
+  camera.x += (targetX - camera.x) * followSmooth;
+  camera.y += (targetY - camera.y) * followSmooth;
+
+  if (camera.shake > 0) {
+    camera.shake = Math.max(0, camera.shake - dt * 2.8);
+  }
+}
+
 function bootstrap() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) return;
@@ -142,22 +187,26 @@ function bootstrap() {
   // Menu decorative canoe gliding smoothly down the animated river
   const menuCanoe = createPlayer(level.samples[6]);
 
-  let viewportW = window.innerWidth;
-  let viewportH = window.innerHeight;
-  let dpr = 1;
-  const camera = { x: menuCanoe.x, y: menuCanoe.y, zoom: 1, shake: 0 };
+  let viewportW = 0;
+  let viewportH = 0;
+  let dpr = 0;
+  const camera = { x: menuCanoe.x, y: menuCanoe.y, lookX: 0, lookY: 0, zoom: 1, shake: 0 };
 
   let timeSec = 0;
   let elapsedSec = 0;
   let lastFrameMs = performance.now();
 
   const resizeCanvas = () => {
-    viewportW = window.innerWidth;
-    viewportH = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextW = window.innerWidth;
+    const nextH = window.innerHeight;
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (nextW === viewportW && nextH === viewportH && nextDpr === dpr) return;
+    viewportW = nextW;
+    viewportH = nextH;
+    dpr = nextDpr;
     canvas.width = Math.max(1, Math.floor(viewportW * dpr));
     canvas.height = Math.max(1, Math.floor(viewportH * dpr));
-    camera.zoom = Math.max(0.74, Math.min(1.08, Math.min(viewportW, viewportH) / 760));
+    camera.zoom = computeCameraZoom(viewportW, viewportH);
   };
 
   resizeCanvas();
@@ -174,6 +223,8 @@ function bootstrap() {
     elapsedSec = 0;
     camera.x = player.x;
     camera.y = player.y;
+    camera.lookX = 0;
+    camera.lookY = 0;
     camera.shake = 0;
     state = State.PLAYING;
     ui.showPlaying(level);
@@ -202,6 +253,9 @@ function bootstrap() {
         currentLevelIndex = 0;
         level = buildLevel(0);
       }
+      camera.lookX = 0;
+      camera.lookY = 0;
+      camera.shake = 0;
       state = State.MAIN_MENU;
       ui.showMainMenu();
     },
@@ -336,15 +390,8 @@ function bootstrap() {
     particles.update(dt);
     sound.setAmbient(0.25 + (player.speed / 440) * 0.75);
 
-    // Camera follow with look-ahead & decaying shake
-    const targetX = player.x + Math.max(-140, Math.min(140, player.vx * 0.3));
-    const targetY = player.y + Math.max(-130, Math.min(130, player.vy * 0.3));
-    const smooth = 1 - Math.exp(-6.5 * dt);
-    camera.x += (targetX - camera.x) * smooth;
-    camera.y += (targetY - camera.y) * smooth;
-    if (camera.shake > 0) {
-      camera.shake = Math.max(0, camera.shake - dt * 2.5);
-    }
+    // Smooth top-down 2D camera follow with river boundary clamping
+    updateGameplayCamera(camera, player, level, viewportW, viewportH, dt);
 
     ui.updateHud({ level, player, elapsedSec, dt });
 
@@ -379,7 +426,7 @@ function bootstrap() {
     ctx.fillStyle = level.theme.bankPrimary;
     ctx.fillRect(0, 0, viewportW, viewportH);
 
-    const shakeMag = camera.shake * camera.shake * 12;
+    const shakeMag = camera.shake * camera.shake * 7.5;
     const sx = shakeMag > 0 ? (Math.random() * 2 - 1) * shakeMag : 0;
     const sy = shakeMag > 0 ? (Math.random() * 2 - 1) * shakeMag : 0;
 
@@ -425,8 +472,10 @@ function bootstrap() {
   requestAnimationFrame(gameLoop);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrap);
-} else {
-  bootstrap();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap);
+  } else {
+    bootstrap();
+  }
 }
