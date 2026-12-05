@@ -129,6 +129,18 @@ export function computeCameraZoom(viewportW, viewportH) {
   return Math.max(0.68, Math.min(1.08, Math.min(viewportW, viewportH) / 760));
 }
 
+export function hasCrossedFinishLine(player, level) {
+  const finishIdx = level.samples.length - 8;
+  if (player.sampleIndex > finishIdx) return true;
+  if (player.sampleIndex < finishIdx) return false;
+  const finishSample = level.finishSample || level.samples[finishIdx];
+  const bowX = player.x + Math.cos(player.angle) * 16;
+  const bowY = player.y + Math.sin(player.angle) * 16;
+  const pastFinish =
+    (bowX - finishSample.x) * finishSample.tx + (bowY - finishSample.y) * finishSample.ty;
+  return pastFinish >= 0;
+}
+
 export function updateGameplayCamera(camera, player, level, viewportW, viewportH, dt) {
   const halfViewW = (viewportW * 0.5) / camera.zoom;
   const halfViewH = (viewportH * 0.5) / camera.zoom;
@@ -228,6 +240,10 @@ function bootstrap() {
     camera.shake = 0;
     state = State.PLAYING;
     ui.showPlaying(level);
+    ui.updateHud({ level, player, elapsedSec: 0, dt: 0 });
+    if (levelIdx === 0) {
+      ui.showCallout('Paddle W/↑ on green · Steer A/D · Space: Power', 2.4);
+    }
   };
 
   const ui = new UIController({
@@ -276,6 +292,7 @@ function bootstrap() {
     onResume: () => {
       if (state !== State.PAUSED) return;
       sound.playClick();
+      input.clearAll();
       state = State.PLAYING;
       ui.hidePause();
     },
@@ -286,17 +303,23 @@ function bootstrap() {
   ui.showMainMenu();
 
   const finishLevel = (won, reason = '') => {
+    if (state !== State.PLAYING) return;
     sound.setAmbient(0);
     input.clearAll();
     sound.playOutcome(won);
 
     if (won) {
+      player.finished = true;
+      player.progress = 1;
       const bonus = Math.round(player.hull * 5);
       player.score += 500 + bonus;
       saveLevelRecord(level.id, elapsedSec, player.score);
       if (level.id === 0) {
         unlockLevel2();
       }
+      particles.emitSplash(player.x, player.y, 18, '#fbbf24');
+      particles.emitSplash(player.x, player.y, 14, '#34d399');
+      ui.updateHud({ level, player, elapsedSec, dt: 0 });
       state = State.WIN;
     } else {
       state = State.LOSE;
@@ -344,6 +367,7 @@ function bootstrap() {
 
     if (state === State.PAUSED) {
       if (input.justPressed.pause) {
+        input.clearAll();
         state = State.PLAYING;
         ui.hidePause();
       }
@@ -406,8 +430,7 @@ function bootstrap() {
       return;
     }
 
-    const finishIdx = level.samples.length - 8;
-    if (player.sampleIndex >= finishIdx) {
+    if (hasCrossedFinishLine(player, level)) {
       if (level.requiredCheckpoints > 0 && player.checkpointsCleared < level.requiredCheckpoints) {
         finishLevel(
           false,

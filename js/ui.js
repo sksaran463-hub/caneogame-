@@ -188,12 +188,17 @@ export class UIController {
     this.elHud.classList.remove('is-hidden');
     this.elHudLevel.textContent = `${level.code} · ${level.name}`;
     this.elHudTimerLabel.textContent = level.timeLimitSec > 0 ? 'Time Left' : 'Time';
+    this.elHudTimer.classList.remove('is-warn');
+    this.elHudHullFill.classList.remove('is-warn', 'is-critical');
     this.elHudObjectives.classList.toggle('is-hidden', level.requiredCheckpoints === 0);
     if (this.elHudTimingResult) this.elHudTimingResult.classList.add('is-hidden');
+    if (this.elHudTimingCursor) this.elHudTimingCursor.classList.remove('is-perfect', 'is-good', 'is-poor');
     if (this.elHudTimingAccuracy) this.elHudTimingAccuracy.textContent = '—';
-    this._cache.accuracy = '—';
-    this._cache.timingFeedbackVisible = false;
-    this._cache.timingSeq = 0;
+    this._cache = {
+      accuracy: '—',
+      timingFeedbackVisible: false,
+      timingSeq: 0,
+    };
     this.clearCallout();
   }
 

@@ -132,8 +132,11 @@ export const LEVELS = [
   },
 ];
 
+let memoryLevel2Unlocked = false;
+
 export function isLevelUnlocked(levelId) {
   if (levelId === 0) return true;
+  if (memoryLevel2Unlocked) return true;
   try {
     return localStorage.getItem(LEVEL2_UNLOCK_KEY) === '1';
   } catch {
@@ -142,6 +145,7 @@ export function isLevelUnlocked(levelId) {
 }
 
 export function unlockLevel2() {
+  memoryLevel2Unlocked = true;
   try {
     localStorage.setItem(LEVEL2_UNLOCK_KEY, '1');
   } catch {
