@@ -232,15 +232,19 @@ export class UIController {
     this.btnOutcomeRetry.textContent = won ? 'Play Again' : 'Try Again';
   }
 
-  showCallout(text, duration = 1.2) {
+  showCallout(text, duration = 1.2, tone = '') {
     this.elHudCallout.textContent = text;
-    this.elHudCallout.classList.remove('is-hidden');
+    this.elHudCallout.classList.remove('is-hidden', 'is-boost', 'is-against', 'is-cross');
+    if (tone) this.elHudCallout.classList.add(`is-${tone}`);
+    this.elHudCallout.dataset.tone = tone;
     this._calloutTimer = duration;
   }
 
   clearCallout() {
     this._calloutTimer = 0;
     this.elHudCallout.classList.add('is-hidden');
+    this.elHudCallout.classList.remove('is-boost', 'is-against', 'is-cross');
+    this.elHudCallout.dataset.tone = '';
   }
 
   updateHud({ level, player, elapsedSec, dt }) {

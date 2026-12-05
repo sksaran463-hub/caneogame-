@@ -93,22 +93,87 @@ function pointToSegmentDistSq(px, py, ax, ay, bx, by) {
   return dx * dx + dy * dy;
 }
 
+function smoothZoneEdge(t, edge) {
+  if (t <= 1 - edge) return 1;
+  const k = Math.max(0, Math.min(1, (1 - t) / edge));
+  return k * k * (3 - 2 * k);
+}
+
 export function stepPhysics(player, level, dt, sound, particles, callbacks) {
   const loc = locateOnRiver(level.samples, player.x, player.y, player.sampleIndex);
   player.sampleIndex = loc.index;
   player.progress = loc.sample.progress;
 
-  // Water current mechanic + hydrodynamic drag & keel carving
-  const flowX = loc.sample.tx * loc.sample.current * 0.85;
-  const flowY = loc.sample.ty * loc.sample.current * 0.85;
-
-  const relVx = player.vx - flowX;
-  const relVy = player.vy - flowY;
-
   const fwdX = Math.cos(player.angle);
   const fwdY = Math.sin(player.angle);
   const rightX = -fwdY;
   const rightY = fwdX;
+
+  // Base river water current + smooth current-zone flow contribution
+  let flowX = loc.sample.tx * loc.sample.current * 0.85;
+  let flowY = loc.sample.ty * loc.sample.current * 0.85;
+
+  let maxZoneWeight = 0;
+  let domZone = null;
+  let downstreamBoostHeadroom = 0;
+
+  if (level.currentZones) {
+    for (let i = 0; i < level.currentZones.length; i++) {
+      const z = level.currentZones[i];
+      const dx = player.x - z.x;
+      const dy = player.y - z.y;
+      const along = dx * z.dirX + dy * z.dirY;
+      const across = -dx * z.dirY + dy * z.dirX;
+      const u = Math.abs(along) / (z.length * 0.5);
+      const v = Math.abs(across) / (z.width * 0.5);
+      if (u < 1 && v < 1) {
+        const weight = smoothZoneEdge(u, 0.28) * smoothZoneEdge(v, 0.25);
+        if (weight > 0.001) {
+          const zoneFlow = z.force * 0.82 * weight;
+          flowX += z.dirX * zoneFlow;
+          flowY += z.dirY * zoneFlow;
+
+          if (weight > maxZoneWeight) {
+            maxZoneWeight = weight;
+            domZone = z;
+          }
+
+          const align = fwdX * z.dirX + fwdY * z.dirY;
+          if (align > 0.15) {
+            downstreamBoostHeadroom = Math.max(
+              downstreamBoostHeadroom,
+              65 * weight * Math.min(1, align)
+            );
+          }
+
+          if (weight >= 0.28 && !z._rewarded) {
+            z._rewarded = true;
+            if (align > -0.2) {
+              player.score += 50;
+            }
+            particles.emitSplash(player.x, player.y, 7, '#7dd3fc');
+          }
+        }
+      }
+    }
+  }
+
+  // Non-repeating HUD feedback when entering/switching/leaving meaningful current condition
+  if (domZone && maxZoneWeight >= 0.28) {
+    const align = fwdX * domZone.dirX + fwdY * domZone.dirY;
+    const nextCond = align >= 0.72 ? 'boost' : align <= -0.72 ? 'against' : 'cross';
+    if (player.currentCondition !== nextCond) {
+      player.currentCondition = nextCond;
+      if (callbacks.onCurrentChange) callbacks.onCurrentChange(nextCond, domZone);
+    }
+  } else if (maxZoneWeight < 0.14 && player.currentCondition !== 'none') {
+    player.currentCondition = 'none';
+    if (callbacks.onCurrentChange) callbacks.onCurrentChange('none', null);
+  }
+
+  // Frame-rate-independent hydrodynamic drag relative to total local water flow
+  const relVx = player.vx - flowX;
+  const relVy = player.vy - flowY;
 
   const fwdRel = relVx * fwdX + relVy * fwdY;
   const latRel = relVx * rightX + relVy * rightY;
@@ -141,35 +206,10 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
     }
   }
 
-  // Reusable Current Zones (position, direction, force strength, zone size)
-  let inCurrentZone = false;
-  if (level.currentZones) {
-    for (let i = 0; i < level.currentZones.length; i++) {
-      const z = level.currentZones[i];
-      const dx = player.x - z.x;
-      const dy = player.y - z.y;
-      const along = dx * z.dirX + dy * z.dirY;
-      const across = -dx * z.dirY + dy * z.dirX;
-      if (Math.abs(along) <= z.length * 0.5 && Math.abs(across) <= z.width * 0.5) {
-        inCurrentZone = true;
-        player.vx += z.dirX * z.force * dt;
-        player.vy += z.dirY * z.force * dt;
-        if (!z._entered) {
-          z._entered = true;
-          player.score += 50;
-          particles.emitSplash(player.x, player.y, 7, '#7dd3fc');
-          if (callbacks.onBoost) callbacks.onBoost();
-        }
-      } else {
-        z._entered = false;
-      }
-    }
-  }
-
-  // Clamp velocity to configurable maximum speed (with boost/current headroom)
+  // Clamp velocity to configurable maximum speed (with smooth boost/current headroom)
   const capSpeed =
     (player.boostTimer > 0 ? MOVEMENT_CONFIG.boostMaxSpeed : MOVEMENT_CONFIG.maxSpeed) +
-    (inCurrentZone ? 55 : 0);
+    downstreamBoostHeadroom;
   const curSpeed = Math.hypot(player.vx, player.vy);
   if (curSpeed > capSpeed) {
     const s = capSpeed / curSpeed;

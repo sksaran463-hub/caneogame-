@@ -322,7 +322,11 @@ function bootstrap() {
         camera.shake = Math.min(1, camera.shake + shake);
         if (dmg >= 10) ui.showCallout(`Hull Hit (-${dmg}%)`, 0.9);
       },
-      onBoost: () => ui.showCallout('Current Zone (+50)', 0.95),
+      onCurrentChange: (condition) => {
+        if (condition === 'boost') ui.showCallout('CURRENT BOOST', 1.0, 'boost');
+        else if (condition === 'against') ui.showCallout('CURRENT AGAINST', 1.0, 'against');
+        else if (condition === 'cross') ui.showCallout('CROSS CURRENT', 0.9, 'cross');
+      },
       onCheckpoint: (count, total) => ui.showCallout(`Gate Cleared (${count}/${total})`, 1.05),
     });
 

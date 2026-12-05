@@ -153,7 +153,7 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
   // Subtle shoreline foam border marking clear playable river boundaries
   drawShorelineFoamEdge(ctx, samples, startIdx, endIdx, timeSec);
 
-  // Animated flowing water streaks
+  // Animated flowing water streaks (speed modulated gently by local river current)
   ctx.save();
   ctx.strokeStyle = theme.foamColor;
   ctx.lineCap = 'round';
@@ -161,9 +161,10 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
     const laneFactor = lane * 0.27;
     ctx.lineWidth = lane === 0 ? 2.4 : 1.5;
     for (let i = startIdx; i < endIdx - 1; i += 2) {
-      const phase = (((i * 0.4 + lane * 1.7 - timeSec * 4.2) % 4) + 4) % 4;
+      const s0 = samples[i];
+      const flowSpeed = 3.2 + (s0.current / 140) * 1.4;
+      const phase = (((i * 0.4 + lane * 1.7 - timeSec * flowSpeed) % 4) + 4) % 4;
       if (phase < 1.35) {
-        const s0 = samples[i];
         const s1 = samples[i + 1];
         const off0 = s0.halfWidth * laneFactor;
         const off1 = s1.halfWidth * laneFactor;
@@ -180,7 +181,7 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
   // Pre-generated water ripples & subtle sunlit highlights
   drawWaterRipplesAndHighlights(ctx, level.waterDetails, theme, minY, maxY, timeSec);
 
-  // Reusable Current Zones with subtle blue directional indicators
+  // Reusable Current Zones with strength-scaled water streaks, ripples, and directional chevrons
   drawCurrentZones(ctx, level.currentZones, minY, maxY, timeSec);
 
   // Start & Finish banners
@@ -244,50 +245,95 @@ function drawWaterRipplesAndHighlights(ctx, details, theme, minY, maxY, timeSec)
 
 function drawCurrentZones(ctx, currentZones, minY, maxY, timeSec) {
   if (!currentZones) return;
+  ctx.save();
   for (let i = 0; i < currentZones.length; i++) {
     const zone = currentZones[i];
-    if (zone.y < minY - 120 || zone.y > maxY + 120) continue;
+    if (zone.y < minY - 160 || zone.y > maxY + 160) continue;
+
+    const strengthNorm = Math.max(0.5, Math.min(1.6, zone.force / 150));
+    const flowRate = 1.35 + strengthNorm * 1.45;
+    const halfL = zone.length * 0.5;
+    const halfW = zone.width * 0.5;
+
+    if (zone._gradCtx !== ctx) {
+      const peakAlpha = Math.min(0.36, 0.16 + strengthNorm * 0.12);
+      const grad = ctx.createLinearGradient(-halfL, 0, halfL, 0);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.02)');
+      grad.addColorStop(0.2, `rgba(56, 189, 248, ${(peakAlpha * 0.72).toFixed(2)})`);
+      grad.addColorStop(0.5, `rgba(125, 211, 252, ${peakAlpha.toFixed(2)})`);
+      grad.addColorStop(0.8, `rgba(56, 189, 248, ${(peakAlpha * 0.72).toFixed(2)})`);
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
+      zone._grad = grad;
+      zone._gradCtx = ctx;
+    }
 
     ctx.save();
     ctx.translate(zone.x, zone.y);
     ctx.rotate(zone.angle);
 
-    const halfL = zone.length * 0.5;
-    const halfW = zone.width * 0.5;
-
-    // Subtle blue current zone ribbon
-    const grad = ctx.createLinearGradient(-halfL, 0, halfL, 0);
-    grad.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
-    grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.24)');
-    grad.addColorStop(1, 'rgba(56, 189, 248, 0.04)');
-    ctx.fillStyle = grad;
+    // Feathered water current ribbon (cached per zone)
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = zone._grad;
     ctx.beginPath();
-    ctx.roundRect(-halfL, -halfW, zone.length, zone.width, 18);
+    ctx.roundRect(-halfL, -halfW, zone.length, zone.width, halfW * 0.72);
     ctx.fill();
 
-    // Subtle blue outer boundary trace
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.26)';
-    ctx.lineWidth = 1.5;
+    // Soft dashed outer foam trace distinguishing current zone from calm water
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.26)';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -timeSec * flowRate * 16;
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    // Animated downstream blue directional chevrons
-    const phase = (timeSec * 2.3) % 1;
-    ctx.lineWidth = 2.6;
+    // Strength-scaled animated water streaks & foam wisps inside zone
+    ctx.strokeStyle = '#e0f7ff';
     ctx.lineCap = 'round';
+    ctx.lineWidth = 1.3 + strengthNorm * 0.45;
+    const streakCount = 4;
+    const streakLen = 18 + strengthNorm * 16;
+    for (let s = 0; s < streakCount; s++) {
+      const laneY = ((s + 0.5) / streakCount - 0.5) * zone.width * 0.68;
+      const t = ((timeSec * flowRate * 0.58 + s * 0.27 + i * 0.19) % 1 + 1) % 1;
+      const sx = -halfL * 0.8 + t * zone.length * 0.8;
+      const fade = Math.sin(t * Math.PI);
+      ctx.globalAlpha = fade * (0.28 + strengthNorm * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(sx - streakLen * 0.5, laneY);
+      ctx.lineTo(sx + streakLen * 0.5, laneY);
+      ctx.stroke();
+    }
+
+    // Subtle animated surface ripples along current edges
+    ctx.lineWidth = 1.2;
+    for (let r = 0; r < 2; r++) {
+      const rt = ((timeSec * flowRate * 0.4 + r * 0.5 + i * 0.31) % 1 + 1) % 1;
+      const rx = -halfL * 0.65 + rt * zone.length * 0.65;
+      const ry = (r === 0 ? -1 : 1) * halfW * 0.55;
+      ctx.globalAlpha = Math.sin(rt * Math.PI) * 0.3;
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, 8 + rt * 7, 3 + rt * 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Animated directional chevrons scaled by flow strength
+    const phase = (timeSec * flowRate) % 1;
+    ctx.lineWidth = 2.1 + strengthNorm * 0.55;
     ctx.lineJoin = 'round';
     for (let c = -1; c <= 1; c++) {
-      const offset = ((c + phase + 1.5) % 3 - 1.5) * (zone.length * 0.25);
-      const alpha = Math.max(0.18, 0.72 - Math.abs(offset) / halfL);
-      ctx.strokeStyle = `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+      const offset = ((c + phase + 1.5) % 3 - 1.5) * (zone.length * 0.27);
+      const alpha = Math.max(0.14, (0.68 + strengthNorm * 0.12) * (1 - Math.abs(offset) / halfL));
+      ctx.globalAlpha = Math.min(0.88, alpha);
       ctx.beginPath();
-      ctx.moveTo(offset - 8, -13);
+      ctx.moveTo(offset - 8, -12);
       ctx.lineTo(offset + 7, 0);
-      ctx.lineTo(offset - 8, 13);
+      ctx.lineTo(offset - 8, 12);
       ctx.stroke();
     }
 
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function drawRiverBanner(ctx, sample, label, color) {

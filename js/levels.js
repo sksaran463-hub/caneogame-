@@ -219,23 +219,56 @@ export function buildLevel(levelIndex) {
 
   // Reusable Current Zones: position, direction, force strength, zone size
   const currentZones = [];
+  const level2Pattern = [
+    { t: 0.11, angleOffset: 0, lateralFrac: 0.0, force: 165, length: 220, width: 78 },
+    { t: 0.25, angleOffset: 0.92, lateralFrac: -0.18, force: 150, length: 195, width: 82 },
+    { t: 0.40, angleOffset: 0, lateralFrac: 0.12, force: 185, length: 230, width: 74 },
+    { t: 0.55, angleOffset: Math.PI - 0.18, lateralFrac: 0.34, force: 225, length: 190, width: 74 },
+    { t: 0.71, angleOffset: -0.95, lateralFrac: 0.18, force: 155, length: 200, width: 82 },
+    { t: 0.86, angleOffset: 0, lateralFrac: -0.06, force: 195, length: 235, width: 80 },
+  ];
+
   for (let z = 0; z < def.currentZoneCount; z++) {
-    const t = 0.11 + (z / Math.max(1, def.currentZoneCount)) * 0.78;
-    const idx = Math.min(samples.length - 3, Math.floor(t * samples.length));
-    const s = samples[idx];
-    const offset = (rng() * 2 - 1) * (s.halfWidth * 0.36);
-    currentZones.push({
-      id: z,
-      sampleIndex: idx,
-      x: s.x + s.nx * offset,
-      y: s.y + s.ny * offset,
-      dirX: s.tx,
-      dirY: s.ty,
-      angle: s.angle,
-      force: 185 + z * 10,
-      length: 190,
-      width: 68,
-    });
+    if (def.id === 0) {
+      // Level 1 (River Training): gentle, easy-to-read downstream training currents
+      const t = 0.12 + (z / Math.max(1, def.currentZoneCount)) * 0.76;
+      const idx = Math.min(samples.length - 3, Math.floor(t * samples.length));
+      const s = samples[idx];
+      const offset = (rng() * 2 - 1) * (s.halfWidth * 0.28);
+      const bendTrim = z === 2 ? 0.16 : z === 4 ? -0.14 : 0;
+      const zoneAngle = s.angle + bendTrim;
+      currentZones.push({
+        id: z,
+        sampleIndex: idx,
+        x: s.x + s.nx * offset,
+        y: s.y + s.ny * offset,
+        dirX: Math.cos(zoneAngle),
+        dirY: Math.sin(zoneAngle),
+        angle: zoneAngle,
+        force: 125 + z * 8,
+        length: 215,
+        width: 80,
+      });
+    } else {
+      // Level 2 (Rapid Challenge): strong downstream chutes, cross-currents, and side counter-current
+      const spec = level2Pattern[z % level2Pattern.length];
+      const idx = Math.min(samples.length - 3, Math.floor(spec.t * samples.length));
+      const s = samples[idx];
+      const offset = spec.lateralFrac * s.halfWidth;
+      const zoneAngle = s.angle + spec.angleOffset;
+      currentZones.push({
+        id: z,
+        sampleIndex: idx,
+        x: s.x + s.nx * offset,
+        y: s.y + s.ny * offset,
+        dirX: Math.cos(zoneAngle),
+        dirY: Math.sin(zoneAngle),
+        angle: zoneAngle,
+        force: spec.force,
+        length: spec.length,
+        width: spec.width,
+      });
+    }
   }
 
   // Playable river boulder obstacles

@@ -109,6 +109,7 @@ export function createPlayer(startSample) {
 
     sampleIndex: 4,
     progress: startSample.progress,
+    currentCondition: 'none',
     score: 0,
     checkpointsCleared: 0,
     finished: false,

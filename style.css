@@ -647,6 +647,21 @@ kbd {
   color: #fef3c7;
 }
 
+.hud-callout.is-boost {
+  border-color: rgba(56, 189, 248, 0.8);
+  color: #bae6fd;
+}
+
+.hud-callout.is-against {
+  border-color: rgba(239, 68, 68, 0.8);
+  color: #fecaca;
+}
+
+.hud-callout.is-cross {
+  border-color: rgba(20, 184, 166, 0.8);
+  color: #99f6e4;
+}
+
 /* Mobile Touch Controls */
 .touch-controls {
   display: none;
