@@ -6,10 +6,22 @@ export function updateDynamicHazards(level, timeSec) {
   for (let i = 0; i < level.logs.length; i++) {
     const log = level.logs[i];
     const s = level.samples[log.sampleIndex];
-    const lat = log.baseLateral + Math.sin(timeSec * 1.15 + log.driftPhase) * log.driftAmp;
-    log.x = s.x + s.nx * lat;
-    log.y = s.y + s.ny * lat;
-    log.angle = s.angle + Math.sin(timeSec * 0.9 + log.driftPhase) * 0.35;
+    const currentScale = 0.85 + Math.min(0.45, Math.max(0, (s.current - 130) / 140));
+    const freq = 0.92 * currentScale;
+    const phase = timeSec * freq + log.driftPhase;
+    const maxLat = Math.max(12, s.halfWidth - log.length * 0.36 - log.radius - 8);
+    const rawLat = log.baseLateral + Math.sin(phase) * log.driftAmp;
+    const lat = Math.max(-maxLat, Math.min(maxLat, rawLat));
+
+    // Gentle longitudinal surge in the current paired with smooth lateral drift
+    const surge = Math.cos(phase * 1.4) * (8 * currentScale);
+    log.x = s.x + s.nx * lat + s.tx * surge;
+    log.y = s.y + s.ny * lat + s.ty * surge;
+
+    // Natural floating yaw coupling into drift direction & water turbulence
+    const driftSlope = Math.cos(phase) * 0.24;
+    const rockSway = Math.sin(timeSec * 0.85 + log.seed) * 0.16;
+    log.angle = s.angle + driftSlope + rockSway;
   }
 }
 
@@ -116,15 +128,25 @@ function drawLog(ctx, log, timeSec) {
 
   const halfL = log.length * 0.5;
   const halfW = log.radius;
-  const shimmer = Math.sin(timeSec * 3.8 + log.seed) * 1.3;
+  const shimmer = Math.sin(timeSec * 3.8 + log.seed) * 1.4;
 
-  ctx.strokeStyle = 'rgba(224, 247, 250, 0.4)';
+  // Floating bow-ripple & downstream foam wisps around drifting timber
+  ctx.strokeStyle = 'rgba(224, 247, 250, 0.44)';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.roundRect(-halfL - 4, -halfW - 3 - shimmer * 0.3, log.length + 8, log.radius * 2 + 6, halfW + 2);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(4, 15, 22, 0.32)';
+  ctx.strokeStyle = 'rgba(240, 252, 255, 0.34)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-halfL - 10, -halfW * 0.65);
+  ctx.lineTo(-halfL - 3, -halfW * 0.25);
+  ctx.moveTo(-halfL - 12, halfW * 0.65);
+  ctx.lineTo(-halfL - 3, halfW * 0.25);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(4, 15, 22, 0.34)';
   ctx.beginPath();
   ctx.roundRect(-halfL + 3, -halfW + 4, log.length, log.radius * 2, halfW);
   ctx.fill();
@@ -154,17 +176,18 @@ function drawWhirlpool(ctx, eddy, timeSec) {
   ctx.translate(eddy.x, eddy.y);
 
   const dir = eddy.clockwise ? 1 : -1;
+  const active = eddy._activeFactor || 0;
 
-  // Subtle dark vortex basin + outer pull-boundary eddy ring
-  ctx.fillStyle = 'rgba(4, 24, 38, 0.24)';
+  // Subtle dark vortex basin + outer pull-boundary eddy ring (pulses brighter when pulling canoe)
+  ctx.fillStyle = active > 0.02 ? 'rgba(6, 36, 56, 0.34)' : 'rgba(4, 24, 38, 0.24)';
   ctx.beginPath();
   ctx.arc(0, 0, eddy.radius * 0.94, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.rotate(timeSec * 2.5 * dir);
+  ctx.rotate(timeSec * (2.5 + active * 0.7) * dir);
 
-  ctx.strokeStyle = 'rgba(103, 232, 249, 0.48)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = active > 0.02 ? 'rgba(125, 211, 252, 0.85)' : 'rgba(103, 232, 249, 0.48)';
+  ctx.lineWidth = 2 + active * 1.1;
   ctx.setLineDash([9, 8]);
   ctx.beginPath();
   ctx.arc(0, 0, eddy.radius, 0, Math.PI * 2);
@@ -172,7 +195,7 @@ function drawWhirlpool(ctx, eddy, timeSec) {
   ctx.setLineDash([]);
 
   // Concentric circular foam rings communicating vortex pull
-  ctx.strokeStyle = 'rgba(224, 247, 255, 0.34)';
+  ctx.strokeStyle = active > 0.02 ? 'rgba(240, 252, 255, 0.56)' : 'rgba(224, 247, 255, 0.34)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.arc(0, 0, eddy.radius * 0.72, 0.2, Math.PI * 1.45);
@@ -184,7 +207,7 @@ function drawWhirlpool(ctx, eddy, timeSec) {
   for (let arm = 0; arm < 3; arm++) {
     ctx.save();
     ctx.rotate((arm * Math.PI * 2) / 3);
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.74)';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let t = 0.15; t <= 1; t += 0.08) {
@@ -197,12 +220,19 @@ function drawWhirlpool(ctx, eddy, timeSec) {
     }
     ctx.stroke();
 
-    // Small foam droplet orbiting along the outer spiral arm
+    // Circulating outer and mid-vortex foam droplets along each spiral arm
     const dropR = eddy.radius * 0.78;
     const dropA = 2.1 * dir;
-    ctx.fillStyle = 'rgba(240, 252, 255, 0.8)';
+    ctx.fillStyle = 'rgba(240, 252, 255, 0.84)';
     ctx.beginPath();
-    ctx.arc(Math.cos(dropA) * dropR, Math.sin(dropA) * dropR, 2.3, 0, Math.PI * 2);
+    ctx.arc(Math.cos(dropA) * dropR, Math.sin(dropA) * dropR, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    const innerR = eddy.radius * 0.45;
+    const innerA = 1.15 * dir;
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
+    ctx.beginPath();
+    ctx.arc(Math.cos(innerA) * innerR, Math.sin(innerA) * innerR, 1.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -212,8 +242,8 @@ function drawWhirlpool(ctx, eddy, timeSec) {
   ctx.arc(0, 0, eddy.radius * 0.23, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.6)';
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = active > 0.02 ? 'rgba(186, 230, 253, 0.9)' : 'rgba(125, 211, 252, 0.6)';
+  ctx.lineWidth = 1.4 + active * 0.6;
   ctx.stroke();
   ctx.restore();
 }

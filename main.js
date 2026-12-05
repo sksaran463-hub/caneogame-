@@ -229,6 +229,7 @@ function bootstrap() {
     sound.playClick();
     currentLevelIndex = levelIdx;
     level = buildLevel(levelIdx);
+    updateDynamicHazards(level, 0);
     player = createPlayer(level.samples[4]);
     particles.clear();
     input.clearAll();
@@ -389,7 +390,7 @@ function bootstrap() {
     }
 
     elapsedSec += dt;
-    updateDynamicHazards(level, timeSec);
+    updateDynamicHazards(level, elapsedSec);
 
     updatePlayerControls(player, input, dt, sound, particles, () => {
       ui.showCallout('Power Paddle!', 0.9);
@@ -405,6 +406,7 @@ function bootstrap() {
         else if (condition === 'against') ui.showCallout('CURRENT AGAINST', 1.0, 'against');
         else if (condition === 'cross') ui.showCallout('CROSS CURRENT', 0.9, 'cross');
       },
+      onWhirlpoolEnter: () => ui.showCallout('WHIRLPOOL PULL!', 0.95, 'cross'),
       onCheckpoint: (count, total) => ui.showCallout(`Gate Cleared (${count}/${total})`, 1.05),
     });
 
@@ -465,8 +467,12 @@ function bootstrap() {
     const maxY = camera.y + halfH;
 
     const { startIdx, endIdx } = getVisibleSampleRange(level.samples, minY, maxY);
+    const hazardTime =
+      state === State.MAIN_MENU || state === State.LEVEL_SELECT || state === State.HOW_TO_PLAY
+        ? timeSec
+        : elapsedSec;
     drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, timeSec);
-    drawObstaclesAndHazards(ctx, level, minY, maxY, timeSec);
+    drawObstaclesAndHazards(ctx, level, minY, maxY, hazardTime);
     particles.draw(ctx);
 
     const activeCanoe =

@@ -465,6 +465,35 @@ export function buildLevel(levelIndex) {
     });
   }
 
+  // Ensure no drifting log's oscillation path phases through a static boulder or clips a bank
+  for (let l = 0; l < logs.length; l++) {
+    const log = logs[l];
+    const s = samples[log.sampleIndex];
+    const safeReach = Math.max(24, s.halfWidth - log.length * 0.36 - log.radius - 10);
+    for (let r = 0; r < rocks.length; r++) {
+      const rock = rocks[r];
+      const along = (rock.x - s.x) * s.tx + (rock.y - s.y) * s.ty;
+      if (Math.abs(along) > rock.radius + log.length * 0.48 + 10) continue;
+      const rockLat = (rock.x - s.x) * s.nx + (rock.y - s.y) * s.ny;
+      const minGap = rock.radius + log.radius + 12;
+      const sweepMin = log.baseLateral - log.driftAmp;
+      const sweepMax = log.baseLateral + log.driftAmp;
+      if (rockLat + minGap > sweepMin && rockLat - minGap < sweepMax) {
+        // Place oscillating lane cleanly on the opposite open channel side of the boulder
+        const altDir = rockLat >= 0 ? -1 : 1;
+        log.baseLateral = altDir * Math.min(safeReach * 0.62, 46);
+        log.driftAmp = Math.min(log.driftAmp, Math.max(14, safeReach - Math.abs(log.baseLateral)));
+        log.x = s.x + s.nx * log.baseLateral;
+        log.y = s.y + s.ny * log.baseLateral;
+        break;
+      }
+    }
+  }
+
+  for (let w = 0; w < whirlpools.length; w++) {
+    whirlpools[w]._activeFactor = 0;
+  }
+
   // Level 2 visual rapid environment sections (A-E) generated with isolated PRNG
   // so Level 1 and all Level 2 gameplay obstacle/hazard coordinates stay bit-for-bit untouched.
   const rapidDetails = [];

@@ -110,6 +110,8 @@ export function createPlayer(startSample) {
     sampleIndex: 4,
     progress: startSample.progress,
     currentCondition: 'none',
+    inWhirlpool: false,
+    whirlpoolFxTimer: 0,
     score: 0,
     checkpointsCleared: 0,
     finished: false,

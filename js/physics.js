@@ -190,22 +190,50 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
   player.vx = flowX + fwdX * carvedFwd + rightX * latDamped;
   player.vy = flowY + fwdY * carvedFwd + rightY * latDamped;
 
-  // Dynamic hazard: Whirlpool eddies
+  // Dynamic hazard: Whirlpool eddies (smooth radial pull increasing near center; escapable via paddle/boost)
+  let inWhirlpool = false;
+  let maxWhirlpoolPull = 0;
   for (let i = 0; i < level.whirlpools.length; i++) {
     const eddy = level.whirlpools[i];
     const dx = eddy.x - player.x;
     const dy = eddy.y - player.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < eddy.radius && dist > 2) {
-      const f = 1 - dist / eddy.radius;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      const tx = eddy.clockwise ? -ny : ny;
-      const ty = eddy.clockwise ? nx : -nx;
-      player.vx += (nx * 90 + tx * eddy.strength) * f * dt;
-      player.vy += (ny * 90 + ty * eddy.strength) * f * dt;
-      player.angularVel += (eddy.clockwise ? 1 : -1) * 2.0 * f * dt;
+    if (dist < eddy.radius) {
+      const norm = 1 - dist / eddy.radius;
+      const pull = norm * norm * (0.45 + 0.55 * norm);
+      eddy._activeFactor = Math.max(0.18, pull);
+      inWhirlpool = true;
+      if (pull > maxWhirlpoolPull) maxWhirlpoolPull = pull;
+
+      if (dist > 0.5) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const tx = eddy.clockwise ? -ny : ny;
+        const ty = eddy.clockwise ? nx : -nx;
+        const radialBlend = Math.min(1, dist / 10);
+        player.vx += (nx * 115 * radialBlend + tx * eddy.strength) * pull * dt;
+        player.vy += (ny * 115 * radialBlend + ty * eddy.strength) * pull * dt;
+      }
+      player.angularVel += (eddy.clockwise ? 1 : -1) * 2.35 * pull * dt;
+    } else {
+      eddy._activeFactor = 0;
     }
+  }
+
+  if (inWhirlpool) {
+    if (!player.inWhirlpool) {
+      player.inWhirlpool = true;
+      player.whirlpoolFxTimer = 0;
+      particles.emitSplash(player.x, player.y, 7, '#67e8f9');
+      if (callbacks.onWhirlpoolEnter) callbacks.onWhirlpoolEnter(maxWhirlpoolPull);
+    }
+    player.whirlpoolFxTimer = (player.whirlpoolFxTimer || 0) - dt;
+    if (player.whirlpoolFxTimer <= 0) {
+      player.whirlpoolFxTimer = 0.11;
+      particles.emitWake(player.x, player.y, -player.vx * 0.35, -player.vy * 0.35);
+    }
+  } else {
+    player.inWhirlpool = false;
   }
 
   // Clamp velocity to configurable maximum speed (with smooth boost/current headroom)
