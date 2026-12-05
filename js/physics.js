@@ -3,7 +3,9 @@
  */
 
 import { MOVEMENT_CONFIG } from './player.js';
-import { locateOnRiver } from './river.js';
+import { locateOnRiver, projectPointToRiverBank } from './river.js';
+
+const bankProjScratch = { lateral: 0, nx: 1, ny: 0, halfWidth: 120, angle: 0 };
 
 export function createParticlePool(capacity = 260) {
   const pool = new Array(capacity);
@@ -220,140 +222,279 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
     player.speed = curSpeed;
   }
 
-  player.x += player.vx * dt;
-  player.y += player.vy * dt;
+  const hullEndOff = player.hullEndOffset || 18.5;
+  const hullEndRad = player.hullEndRadius || 6.8;
 
-  // Slalom Checkpoints (Level 2 dual objective)
-  for (let i = 0; i < level.checkpoints.length; i++) {
-    const cp = level.checkpoints[i];
-    if (cp.cleared || cp.missed) continue;
-    if (player.sampleIndex > cp.sampleIndex + 12) {
-      cp.missed = true;
-      continue;
+  // Sub-step high-speed motion so bow/stern never tunnel past narrow obstacles or banks
+  const frameMove = curSpeed * dt;
+  const subSteps = frameMove > 9 ? Math.min(4, Math.ceil(frameMove / 9)) : 1;
+  const subDt = dt / subSteps;
+
+  let bankResponded = false;
+  let rockResponded = false;
+  let logResponded = false;
+
+  for (let step = 0; step < subSteps; step++) {
+    player.x += player.vx * subDt;
+    player.y += player.vy * subDt;
+
+    // Re-locate on river spline when substepping to stay accurate on sharp bends
+    const subLoc =
+      step === 0 ? loc : locateOnRiver(level.samples, player.x, player.y, player.sampleIndex);
+    player.sampleIndex = subLoc.index;
+    player.progress = subLoc.sample.progress;
+
+    // Slalom Checkpoints (checked per substep so fast canoes never skip gates)
+    for (let i = 0; i < level.checkpoints.length; i++) {
+      const cp = level.checkpoints[i];
+      if (cp.cleared || cp.missed) continue;
+      if (player.sampleIndex > cp.sampleIndex + 12) {
+        cp.missed = true;
+        continue;
+      }
+      const dSq = pointToSegmentDistSq(player.x, player.y, cp.left.x, cp.left.y, cp.right.x, cp.right.y);
+      if (dSq < 26 * 26) {
+        cp.cleared = true;
+        player.checkpointsCleared += 1;
+        player.score += 150;
+        player.power = Math.min(player.maxPower, player.power + 30);
+        sound.playCheckpoint();
+        particles.emitSplash(cp.cx, cp.cy, 14, '#34d399');
+        if (callbacks.onCheckpoint) callbacks.onCheckpoint(player.checkpointsCleared, level.checkpoints.length);
+      }
     }
-    const dSq = pointToSegmentDistSq(player.x, player.y, cp.left.x, cp.left.y, cp.right.x, cp.right.y);
-    if (dSq < 26 * 26) {
-      cp.cleared = true;
-      player.checkpointsCleared += 1;
-      player.score += 150;
-      player.power = Math.min(player.maxPower, player.power + 30);
-      sound.playCheckpoint();
-      particles.emitSplash(cp.cx, cp.cy, 14, '#34d399');
-      if (callbacks.onCheckpoint) callbacks.onCheckpoint(player.checkpointsCleared, level.checkpoints.length);
+
+    // 1. Static obstacles: Boulders (multi-point rotation-aware capsule resolution)
+    for (let i = 0; i < level.rocks.length; i++) {
+      const rock = level.rocks[i];
+      const quickDist = rock.radius + hullEndOff + player.radius + 2;
+      const qdx = player.x - rock.x;
+      const qdy = player.y - rock.y;
+      if (qdx * qdx + qdy * qdy > quickDist * quickDist) continue;
+
+      let deepestPen = 0;
+      let hitNx = 0;
+      let hitNy = 0;
+      let hitP = 0;
+
+      for (let p = -1; p <= 1; p++) {
+        const hx = player.x + fwdX * (p * hullEndOff);
+        const hy = player.y + fwdY * (p * hullEndOff);
+        const hRad = p === 0 ? player.radius : hullEndRad;
+        let dx = hx - rock.x;
+        let dy = hy - rock.y;
+        const minDist = rock.radius + hRad;
+        let dSq = dx * dx + dy * dy;
+        if (dSq < minDist * minDist) {
+          if (dSq <= 0.0001) {
+            dx = -fwdX || subLoc.sample.nx;
+            dy = -fwdY || subLoc.sample.ny;
+            dSq = dx * dx + dy * dy;
+          }
+          const dist = Math.sqrt(dSq);
+          const pen = minDist - dist;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          player.x += nx * pen;
+          player.y += ny * pen;
+          if (pen > deepestPen) {
+            deepestPen = pen;
+            hitNx = nx;
+            hitNy = ny;
+            hitP = p;
+          }
+        }
+      }
+
+      if (deepestPen > 0) {
+        const vn = player.vx * hitNx + player.vy * hitNy;
+        if (vn < 0) {
+          const restitution = vn < -40 ? 0.22 : 0.02;
+          player.vx -= (1 + restitution) * vn * hitNx;
+          player.vy -= (1 + restitution) * vn * hitNy;
+
+          const tx = -hitNy;
+          const ty = hitNx;
+          const vt = player.vx * tx + player.vy * ty;
+          if (!rockResponded) {
+            if (vn < -35) {
+              // Mild tangential friction only on real impact, preserving smooth slide
+              player.vx -= vt * 0.08 * tx;
+              player.vy -= vt * 0.08 * ty;
+            }
+            const torqueCross = fwdX * hitNy - fwdY * hitNx;
+            if (hitP !== 0) {
+              const yawDir =
+                Math.abs(torqueCross) > 0.02
+                  ? torqueCross
+                  : (subLoc.sample.nx * tx + subLoc.sample.ny * ty >= 0 ? -1 : 1) * 0.12;
+              player.angularVel += hitP * yawDir * Math.min(2.6, Math.max(Math.abs(vn), 42) * 0.016);
+            }
+            if (Math.abs(vt) < 55) {
+              const glanceSign =
+                Math.abs(vt) > 4
+                  ? Math.sign(vt)
+                  : Math.abs(torqueCross) > 0.02
+                    ? -Math.sign(torqueCross)
+                    : subLoc.sample.nx * tx + subLoc.sample.ny * ty >= 0
+                      ? 1
+                      : -1;
+              const glanceImpulse = 48 - Math.abs(vt) * 0.5;
+              player.vx += tx * glanceSign * glanceImpulse;
+              player.vy += ty * glanceSign * glanceImpulse;
+            }
+            if (player.invulnTimer <= 0 && Math.abs(vn) > 38) {
+              const dmg = Math.round(Math.min(22, Math.max(8, Math.abs(vn) * 0.075)));
+              applyHullDamage(player, dmg, 0.65, sound, particles, callbacks.onImpact);
+            } else if (Math.abs(vn) > 45) {
+              sound.playHit(0.42);
+              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 5, '#e0f2fe');
+            }
+            rockResponded = true;
+          }
+        }
+      }
     }
-  }
 
-  // Rotation-aware River Bank containment (checks bow, mid, and stern along hull axis)
-  const hullEndOff = player.hullEndOffset || 16;
-  const hullEndRad = player.hullEndRadius || 7.5;
-  for (let p = -1; p <= 1; p++) {
-    const px = player.x + fwdX * (p * hullEndOff);
-    const py = player.y + fwdY * (p * hullEndOff);
-    const ptRad = p === 0 ? player.radius : hullEndRad;
-    const ptLat = (px - loc.sample.x) * loc.sample.nx + (py - loc.sample.y) * loc.sample.ny;
-    const maxPtLat = loc.sample.halfWidth - ptRad;
-    if (Math.abs(ptLat) > maxPtLat) {
-      const sign = Math.sign(ptLat);
-      const excess = Math.abs(ptLat) - maxPtLat;
-      player.x -= loc.sample.nx * sign * excess;
-      player.y -= loc.sample.ny * sign * excess;
+    // 2. Dynamic hazards: Drifting logs (multi-point capsule vs log segment)
+    for (let i = 0; i < level.logs.length; i++) {
+      const log = level.logs[i];
+      const quickDist = log.length * 0.5 + hullEndOff + player.radius + 2;
+      const qdx = player.x - log.x;
+      const qdy = player.y - log.y;
+      if (qdx * qdx + qdy * qdy > quickDist * quickDist) continue;
 
-      const outVel = player.vx * (loc.sample.nx * sign) + player.vy * (loc.sample.ny * sign);
+      const cos = Math.cos(log.angle);
+      const sin = Math.sin(log.angle);
+      const span = log.length * 0.38;
+
+      let deepestPen = 0;
+      let hitNx = 0;
+      let hitNy = 0;
+      let hitP = 0;
+
+      for (let p = -1; p <= 1; p++) {
+        const hx = player.x + fwdX * (p * hullEndOff);
+        const hy = player.y + fwdY * (p * hullEndOff);
+        const hRad = p === 0 ? player.radius : hullEndRad;
+        const proj = Math.max(-span, Math.min(span, (hx - log.x) * cos + (hy - log.y) * sin));
+        const cx = log.x + cos * proj;
+        const cy = log.y + sin * proj;
+        let dx = hx - cx;
+        let dy = hy - cy;
+        const minDist = log.radius + hRad;
+        let dSq = dx * dx + dy * dy;
+        if (dSq < minDist * minDist) {
+          if (dSq <= 0.0001) {
+            dx = -sin;
+            dy = cos;
+            dSq = 1;
+          }
+          const dist = Math.sqrt(dSq);
+          const pen = minDist - dist;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          player.x += nx * pen;
+          player.y += ny * pen;
+          if (pen > deepestPen) {
+            deepestPen = pen;
+            hitNx = nx;
+            hitNy = ny;
+            hitP = p;
+          }
+        }
+      }
+
+      if (deepestPen > 0) {
+        const vn = player.vx * hitNx + player.vy * hitNy;
+        if (vn < 0) {
+          const restitution = vn < -40 ? 0.2 : 0.02;
+          player.vx -= (1 + restitution) * vn * hitNx;
+          player.vy -= (1 + restitution) * vn * hitNy;
+          if (!logResponded) {
+            const tx = -hitNy;
+            const ty = hitNx;
+            const vt = player.vx * tx + player.vy * ty;
+            if (vn < -35) {
+              player.vx -= vt * 0.08 * tx;
+              player.vy -= vt * 0.08 * ty;
+            }
+            const torqueCross = fwdX * hitNy - fwdY * hitNx;
+            if (hitP !== 0) {
+              player.angularVel += hitP * torqueCross * Math.min(2.2, Math.max(Math.abs(vn), 32) * 0.012);
+            }
+            if (Math.abs(vt) < 42) {
+              const glanceSign = Math.abs(vt) > 4 ? Math.sign(vt) : torqueCross !== 0 ? -Math.sign(torqueCross) : 1;
+              player.vx += tx * glanceSign * (36 - Math.abs(vt) * 0.4);
+              player.vy += ty * glanceSign * (36 - Math.abs(vt) * 0.4);
+            }
+            if (player.invulnTimer <= 0 && Math.abs(vn) > 36) {
+              applyHullDamage(player, 12, 0.45, sound, particles, callbacks.onImpact);
+            } else if (Math.abs(vn) > 45) {
+              sound.playHit(0.45);
+              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
+            }
+            logResponded = true;
+          }
+        }
+      }
+    }
+
+    // 3. Continuous Bend-Aware River Bank Containment (resolved last so canoe always stays inside river)
+    let maxBankExcess = 0;
+    let bankOutNx = 0;
+    let bankOutNy = 0;
+    let bankAngle = subLoc.sample.angle;
+    let bankHitP = 0;
+
+    for (let p = -1; p <= 1; p++) {
+      const px = player.x + fwdX * (p * hullEndOff);
+      const py = player.y + fwdY * (p * hullEndOff);
+      const ptRad = p === 0 ? player.radius : hullEndRad;
+      const proj = projectPointToRiverBank(level.samples, px, py, subLoc.index, bankProjScratch);
+      const maxPtLat = proj.halfWidth - ptRad;
+      if (Math.abs(proj.lateral) > maxPtLat) {
+        const sign = Math.sign(proj.lateral);
+        const excess = Math.abs(proj.lateral) - maxPtLat;
+        player.x -= proj.nx * sign * excess;
+        player.y -= proj.ny * sign * excess;
+        if (excess > maxBankExcess) {
+          maxBankExcess = excess;
+          bankOutNx = proj.nx * sign;
+          bankOutNy = proj.ny * sign;
+          bankAngle = proj.angle;
+          bankHitP = p;
+        }
+      }
+    }
+
+    if (maxBankExcess > 0) {
+      const outVel = player.vx * bankOutNx + player.vy * bankOutNy;
       if (outVel > 0) {
-        player.vx -= loc.sample.nx * sign * outVel * 1.2;
-        player.vy -= loc.sample.ny * sign * outVel * 1.2;
-        player.vx *= 0.88;
-        player.vy *= 0.88;
-        if (outVel > 95 && player.invulnTimer <= 0) {
-          applyHullDamage(player, 6, 0.25, sound, particles, callbacks.onImpact);
-        }
-      }
-    }
-  }
-
-  // Static obstacles: Boulders (tested against rotation-aware hull points)
-  for (let i = 0; i < level.rocks.length; i++) {
-    const rock = level.rocks[i];
-    const quickDist = rock.radius + hullEndOff + player.radius;
-    const qdx = player.x - rock.x;
-    const qdy = player.y - rock.y;
-    if (qdx * qdx + qdy * qdy > quickDist * quickDist) continue;
-
-    for (let p = -1; p <= 1; p++) {
-      const hx = player.x + fwdX * (p * hullEndOff);
-      const hy = player.y + fwdY * (p * hullEndOff);
-      const hRad = p === 0 ? player.radius : hullEndRad;
-      const dx = hx - rock.x;
-      const dy = hy - rock.y;
-      const minDist = rock.radius + hRad;
-      const dSq = dx * dx + dy * dy;
-      if (dSq < minDist * minDist && dSq > 0.001) {
-        const dist = Math.sqrt(dSq);
-        const nx = dx / dist;
-        const ny = dy / dist;
-        player.x += nx * (minDist - dist);
-        player.y += ny * (minDist - dist);
-
-        const vn = player.vx * nx + player.vy * ny;
-        if (vn < 0) {
-          player.vx -= 1.45 * vn * nx;
-          player.vy -= 1.45 * vn * ny;
-          player.vx *= 0.72;
-          player.vy *= 0.72;
-          if (player.invulnTimer <= 0) {
-            const dmg = Math.round(Math.min(24, Math.max(10, Math.abs(vn) * 0.08)));
-            applyHullDamage(player, dmg, 0.65, sound, particles, callbacks.onImpact);
+        // Gentle bank cushion & smooth sliding along bank without destroying downstream flow
+        player.vx -= bankOutNx * outVel * 1.12;
+        player.vy -= bankOutNy * outVel * 1.12;
+        if (!bankResponded) {
+          player.vx *= 0.93;
+          player.vy *= 0.93;
+          // Guide bow/stern gently back parallel to channel on angled bank scrapes
+          if (bankHitP !== 0) {
+            const angleDiff = Math.atan2(Math.sin(bankAngle - player.angle), Math.cos(bankAngle - player.angle));
+            player.angularVel += angleDiff * Math.min(2.4, outVel * 0.014);
           }
-        }
-        break;
-      }
-    }
-  }
-
-  // Dynamic hazards: Drifting logs (tested against rotation-aware hull points)
-  for (let i = 0; i < level.logs.length; i++) {
-    const log = level.logs[i];
-    const quickDist = log.length * 0.5 + hullEndOff + player.radius;
-    const qdx = player.x - log.x;
-    const qdy = player.y - log.y;
-    if (qdx * qdx + qdy * qdy > quickDist * quickDist) continue;
-
-    const cos = Math.cos(log.angle);
-    const sin = Math.sin(log.angle);
-    const span = log.length * 0.36;
-
-    for (let p = -1; p <= 1; p++) {
-      const hx = player.x + fwdX * (p * hullEndOff);
-      const hy = player.y + fwdY * (p * hullEndOff);
-      const hRad = p === 0 ? player.radius : hullEndRad;
-      const proj = Math.max(-span, Math.min(span, (hx - log.x) * cos + (hy - log.y) * sin));
-      const cx = log.x + cos * proj;
-      const cy = log.y + sin * proj;
-      const dx = hx - cx;
-      const dy = hy - cy;
-      const minDist = log.radius + hRad;
-      const dSq = dx * dx + dy * dy;
-      if (dSq < minDist * minDist && dSq > 0.001) {
-        const dist = Math.sqrt(dSq);
-        const nx = dx / dist;
-        const ny = dy / dist;
-        player.x += nx * (minDist - dist);
-        player.y += ny * (minDist - dist);
-
-        const vn = player.vx * nx + player.vy * ny;
-        if (vn < 0) {
-          player.vx -= 1.35 * vn * nx;
-          player.vy -= 1.35 * vn * ny;
-          player.vx *= 0.78;
-          player.vy *= 0.78;
-          if (player.invulnTimer <= 0) {
-            applyHullDamage(player, 12, 0.45, sound, particles, callbacks.onImpact);
+          if (outVel > 100 && player.invulnTimer <= 0) {
+            applyHullDamage(player, 6, 0.25, sound, particles, callbacks.onImpact);
+          } else if (outVel > 55) {
+            sound.playHit(0.35);
+            particles.emitSplash(player.x + bankOutNx * 8, player.y + bankOutNy * 8, 4, '#e0f2fe');
           }
+          bankResponded = true;
         }
-        break;
       }
     }
   }
+
+  player.speed = Math.hypot(player.vx, player.vy);
 }
 
 function applyHullDamage(player, dmg, shakeStrength, sound, particles, onImpact) {
@@ -361,7 +502,7 @@ function applyHullDamage(player, dmg, shakeStrength, sound, particles, onImpact)
   player.hitFlash = 0.16;
   player.invulnTimer = 0.42;
   player.stretch = 0.86;
-  sound.playHit();
+  sound.playHit(1);
   particles.emitSplash(player.x, player.y, 14, '#f8fafc');
   if (onImpact) onImpact(dmg, shakeStrength);
   if (player.hull <= 0) {

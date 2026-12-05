@@ -49,15 +49,28 @@ function drawRock(ctx, rock, theme, timeSec) {
   ctx.save();
   ctx.translate(rock.x, rock.y);
 
-  const pulse = 1 + Math.sin(timeSec * 4.5 + rock.seed) * 0.05;
-  ctx.fillStyle = 'rgba(236, 254, 255, 0.32)';
+  // Subtle upstream bow-wave & downstream eddy wake showing river flow around the boulder
+  const pulse = 1 + Math.sin(timeSec * 4.2 + rock.seed) * 0.06;
+  ctx.fillStyle = 'rgba(224, 247, 255, 0.34)';
   ctx.beginPath();
-  ctx.arc(-2, 2, rock.radius * 1.24 * pulse, 0, Math.PI * 2);
+  ctx.arc(-1.5, 1.5, rock.radius * 1.24 * pulse, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(3, 18, 25, 0.34)';
+  ctx.strokeStyle = 'rgba(236, 254, 255, 0.56)';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(3, 4, rock.radius, 0, Math.PI * 2);
+  ctx.arc(0, -1, rock.radius * 1.18, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
+
+  // Submerged dark water rim + offset drop shadow for clear depth separation
+  ctx.fillStyle = 'rgba(4, 24, 38, 0.38)';
+  ctx.beginPath();
+  ctx.arc(0, 1, rock.radius * 1.07, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(3, 18, 25, 0.36)';
+  ctx.beginPath();
+  ctx.arc(3.5, 4.5, rock.radius, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.rotate(rock.rotation);
@@ -69,15 +82,22 @@ function drawRock(ctx, rock, theme, timeSec) {
   }
   ctx.closePath();
 
-  const grad = ctx.createRadialGradient(-rock.radius * 0.25, -rock.radius * 0.25, 2, 0, 0, rock.radius * 1.1);
+  const grad = ctx.createRadialGradient(-rock.radius * 0.28, -rock.radius * 0.28, 2, 0, 0, rock.radius * 1.1);
   grad.addColorStop(0, theme.rockHighlight);
-  grad.addColorStop(0.65, theme.rockBase);
+  grad.addColorStop(0.62, theme.rockBase);
   grad.addColorStop(1, theme.rockShadow);
   ctx.fillStyle = grad;
   ctx.fill();
 
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.2;
   ctx.strokeStyle = theme.rockOutline;
+  ctx.stroke();
+
+  // Crisp sunlit facet rim so boulders read clearly at high speed
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.34)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(-rock.radius * 0.12, -rock.radius * 0.12, rock.radius * 0.68, Math.PI * 1.05, Math.PI * 1.75);
   ctx.stroke();
 
   if (rock.hasMoss) {

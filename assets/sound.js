@@ -142,20 +142,21 @@ export class SoundManager {
     src.start(now, Math.random() * 0.5, 0.2);
   }
 
-  playHit() {
+  playHit(strength = 1) {
     if (this.muted || !this.ctx) return;
+    const s = Math.max(0.25, Math.min(1, strength));
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(45, now + 0.16);
+    osc.frequency.setValueAtTime(110 + 35 * s, now);
+    osc.frequency.exponentialRampToValueAtTime(45, now + 0.14);
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.24, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    gain.gain.setValueAtTime(0.24 * s, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(gain);
     gain.connect(this.master);
     osc.start(now);
-    osc.stop(now + 0.19);
+    osc.stop(now + 0.18);
   }
 
   playCheckpoint() {

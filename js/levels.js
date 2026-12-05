@@ -42,7 +42,7 @@ export const LEVELS = [
     requiredCheckpoints: 0,
     checkpointCount: 0,
     currentZoneCount: 5,
-    rockCount: 24,
+    rockCount: 19,
     logCount: 0,
     whirlpoolCount: 0,
     seed: 104729,
@@ -273,27 +273,97 @@ export function buildLevel(levelIndex) {
 
   // Playable river boulder obstacles
   const rocks = [];
-  for (let r = 0; r < def.rockCount; r++) {
-    const idx = safeStart + Math.floor(rng() * (safeEnd - safeStart));
-    const s = samples[idx];
-    const radius = 15 + rng() * 14;
-    const side = rng() < 0.5 ? -1 : 1;
-    const offset = side * (22 + rng() * Math.max(16, s.halfWidth - radius - 28));
-    const x = s.x + s.nx * offset;
-    const y = s.y + s.ny * offset;
+  if (def.id === 0) {
+    // Level 1 — RIVER TRAINING progressive 5-section layout:
+    // Section A (t=0.00..0.14): Calm starting pool — zero obstacles
+    // Section B (t=0.14..0.36): Basic Navigation — wide alternating rocks
+    // Section C (t=0.36..0.74): Current Training — rocks framing boost lanes
+    // Section D (t=0.74..0.88): Narrow Passage — controlled slalom clearance
+    // Section E (t=0.88..1.00): Finish Area — clear unobstructed approach
+    const level1RockLayout = [
+      // Section B: Basic Navigation (5 rocks/boulders)
+      { t: 0.16, latFrac: -0.42, radius: 20, section: 'B' },
+      { t: 0.20, latFrac: 0.44, radius: 23, section: 'B' },
+      { t: 0.24, latFrac: -0.52, radius: 18, section: 'B' },
+      { t: 0.31, latFrac: 0.48, radius: 19, section: 'B' },
+      { t: 0.35, latFrac: -0.45, radius: 21, section: 'B' },
 
-    if (checkpoints.some((cp) => Math.hypot(cp.cx - x, cp.cy - y) < 105)) continue;
-    if (currentZones.some((cz) => Math.hypot(cz.x - x, cz.y - y) < 95)) continue;
+      // Section C: Current Training (9 rocks/boulders framing CZ2, CZ3, CZ4)
+      { t: 0.39, latFrac: -0.48, radius: 24, section: 'C' },
+      { t: 0.43, latFrac: -0.58, radius: 18, section: 'C' },
+      { t: 0.43, latFrac: 0.62, radius: 22, section: 'C' },
+      { t: 0.49, latFrac: -0.28, radius: 22, section: 'C' },
+      { t: 0.55, latFrac: 0.52, radius: 22, section: 'C' },
+      { t: 0.61, latFrac: -0.62, radius: 17, section: 'C' },
+      { t: 0.61, latFrac: 0.34, radius: 21, section: 'C' },
+      { t: 0.66, latFrac: -0.18, radius: 26, section: 'C' },
+      { t: 0.66, latFrac: 0.66, radius: 18, section: 'C' },
+      { t: 0.71, latFrac: -0.52, radius: 24, section: 'C' },
 
-    rocks.push({
-      x,
-      y,
-      radius,
-      rotation: rng() * Math.PI * 2,
-      seed: rng() * 10,
-      hasMoss: rng() > 0.35,
-      points: createRockPoly(radius, rng),
-    });
+      // Section D: Narrow Passage (4 staggered rocks maintaining >=140px lane)
+      { t: 0.76, latFrac: -0.54, radius: 19, section: 'D' },
+      { t: 0.79, latFrac: 0.46, radius: 20, section: 'D' },
+      { t: 0.83, latFrac: -0.44, radius: 20, section: 'D' },
+      { t: 0.87, latFrac: 0.36, radius: 19, section: 'D' },
+    ];
+
+    for (let r = 0; r < level1RockLayout.length; r++) {
+      const spec = level1RockLayout[r];
+      const idx = Math.min(samples.length - 12, Math.max(28, Math.floor(spec.t * samples.length)));
+      const s = samples[idx];
+      const maxOffset = Math.max(12, s.halfWidth - spec.radius - 16);
+      const offset = Math.max(-maxOffset, Math.min(maxOffset, spec.latFrac * s.halfWidth));
+      const x = s.x + s.nx * offset;
+      const y = s.y + s.ny * offset;
+
+      if (rocks.some((other) => Math.hypot(other.x - x, other.y - y) < other.radius + spec.radius + 42)) continue;
+      if (
+        currentZones.some((cz) => {
+          const dx = x - cz.x;
+          const dy = y - cz.y;
+          const along = Math.abs(dx * cz.dirX + dy * cz.dirY);
+          const across = Math.abs(-dx * cz.dirY + dy * cz.dirX);
+          return along < cz.length * 0.5 + spec.radius + 8 && across < cz.width * 0.5 + spec.radius + 10;
+        })
+      ) {
+        continue;
+      }
+
+      rocks.push({
+        x,
+        y,
+        radius: spec.radius,
+        section: spec.section,
+        rotation: rng() * Math.PI * 2,
+        seed: rng() * 10,
+        hasMoss: rng() > 0.3,
+        points: createRockPoly(spec.radius, rng),
+      });
+    }
+  } else {
+    for (let r = 0; r < def.rockCount; r++) {
+      const idx = safeStart + Math.floor(rng() * (safeEnd - safeStart));
+      const s = samples[idx];
+      const radius = 15 + rng() * 14;
+      const side = rng() < 0.5 ? -1 : 1;
+      const offset = side * (22 + rng() * Math.max(16, s.halfWidth - radius - 28));
+      const x = s.x + s.nx * offset;
+      const y = s.y + s.ny * offset;
+
+      if (checkpoints.some((cp) => Math.hypot(cp.cx - x, cp.cy - y) < 105)) continue;
+      if (currentZones.some((cz) => Math.hypot(cz.x - x, cz.y - y) < 95)) continue;
+      if (rocks.some((other) => Math.hypot(other.x - x, other.y - y) < other.radius + radius + 36)) continue;
+
+      rocks.push({
+        x,
+        y,
+        radius,
+        rotation: rng() * Math.PI * 2,
+        seed: rng() * 10,
+        hasMoss: rng() > 0.35,
+        points: createRockPoly(radius, rng),
+      });
+    }
   }
 
   // Drifting logs (Level 2)

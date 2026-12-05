@@ -102,6 +102,51 @@ export function locateOnRiver(samples, x, y, hintIndex = -1) {
   return { index: bestIdx, sample: s, lateral };
 }
 
+export function projectPointToRiverBank(samples, px, py, hintIndex, out) {
+  const start = Math.max(0, hintIndex - 3);
+  const end = Math.min(samples.length - 2, hintIndex + 3);
+  let bestDistSq = Infinity;
+  let bestCx = 0;
+  let bestCy = 0;
+  let bestNx = 1;
+  let bestNy = 0;
+  let bestHalfW = 120;
+  let bestAngle = 0;
+
+  for (let i = start; i <= end; i++) {
+    const a = samples[i];
+    const b = samples[i + 1];
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const lenSq = abx * abx + aby * aby;
+    const t = lenSq > 0.0001 ? Math.max(0, Math.min(1, ((px - a.x) * abx + (py - a.y) * aby) / lenSq)) : 0;
+    const cx = a.x + abx * t;
+    const cy = a.y + aby * t;
+    const dx = px - cx;
+    const dy = py - cy;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestCx = cx;
+      bestCy = cy;
+      const nx = a.nx + (b.nx - a.nx) * t;
+      const ny = a.ny + (b.ny - a.ny) * t;
+      const nLen = Math.hypot(nx, ny) || 1;
+      bestNx = nx / nLen;
+      bestNy = ny / nLen;
+      bestHalfW = a.halfWidth + (b.halfWidth - a.halfWidth) * t;
+      bestAngle = Math.atan2(-bestNx, bestNy);
+    }
+  }
+
+  out.lateral = (px - bestCx) * bestNx + (py - bestCy) * bestNy;
+  out.nx = bestNx;
+  out.ny = bestNy;
+  out.halfWidth = bestHalfW;
+  out.angle = bestAngle;
+  return out;
+}
+
 export function getVisibleSampleRange(samples, minY, maxY) {
   let startIdx = samples.length - 1;
   let endIdx = 0;
@@ -191,15 +236,31 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
 
 function drawShorelineFoamEdge(ctx, samples, startIdx, endIdx, timeSec) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(224, 247, 255, 0.28)';
-  ctx.lineWidth = 2;
   const wave = Math.sin(timeSec * 2.5) * 1.6;
 
+  // Crisp subtle bank-lip shadow separating playable water from shoreline
+  ctx.strokeStyle = 'rgba(11, 34, 24, 0.32)';
+  ctx.lineWidth = 2.6;
   for (let side = -1; side <= 1; side += 2) {
     ctx.beginPath();
     for (let i = startIdx; i <= endIdx; i++) {
       const s = samples[i];
-      const offset = s.halfWidth - 3 + wave * side;
+      const offset = s.halfWidth + 1.5;
+      const x = s.x + s.nx * side * offset;
+      const y = s.y + s.ny * side * offset;
+      if (i === startIdx) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = 'rgba(224, 247, 255, 0.34)';
+  ctx.lineWidth = 2;
+  for (let side = -1; side <= 1; side += 2) {
+    ctx.beginPath();
+    for (let i = startIdx; i <= endIdx; i++) {
+      const s = samples[i];
+      const offset = s.halfWidth - 3.5 + wave * side;
       const x = s.x + s.nx * side * offset;
       const y = s.y + s.ny * side * offset;
       if (i === startIdx) ctx.moveTo(x, y);
@@ -344,6 +405,16 @@ function drawRiverBanner(ctx, sample, label, color) {
   const rx = sample.x + sample.nx * sample.halfWidth;
   const ry = sample.y + sample.ny * sample.halfWidth;
 
+  // Soft translucent approach ribbon beneath the start/finish line
+  ctx.globalAlpha = 0.16;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 18;
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(rx, ry);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
   ctx.strokeStyle = color;
   ctx.lineWidth = 5;
   ctx.setLineDash([14, 10]);
@@ -358,10 +429,13 @@ function drawRiverBanner(ctx, sample, label, color) {
 
   ctx.translate(sample.x, sample.y);
   ctx.rotate(sample.angle - Math.PI * 0.5);
-  ctx.fillStyle = 'rgba(7, 25, 33, 0.88)';
+  ctx.fillStyle = 'rgba(7, 25, 33, 0.92)';
   ctx.beginPath();
-  ctx.roundRect(-46, -13, 92, 26, 6);
+  ctx.roundRect(-52, -14, 104, 28, 7);
   ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = color;
+  ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 13px Outfit, sans-serif';
   ctx.textAlign = 'center';
@@ -371,11 +445,16 @@ function drawRiverBanner(ctx, sample, label, color) {
 }
 
 function drawBannerBuoy(ctx, x, y, color) {
+  ctx.fillStyle = 'rgba(3, 18, 25, 0.35)';
+  ctx.beginPath();
+  ctx.arc(x + 2, y + 3, 11, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(x, y, 10, 0, Math.PI * 2);
+  ctx.arc(x, y, 10.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.2;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
 }

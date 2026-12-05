@@ -74,8 +74,8 @@ export function createPlayer(startSample) {
     length: 58,
     width: 22,
     radius: 10.5,
-    hullEndOffset: 16,
-    hullEndRadius: 7.5,
+    hullEndOffset: 18.5,
+    hullEndRadius: 6.8,
 
     hull: 100,
     maxHull: 100,
