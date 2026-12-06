@@ -276,6 +276,24 @@ function bootstrap() {
     }
   };
 
+  const pauseGameplay = (silent = false) => {
+    if (state !== State.PLAYING) return;
+    if (!silent) sound.playClick();
+    sound.setAmbient(0);
+    input.clearAll();
+    state = State.PAUSED;
+    ui.showPause();
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      pauseGameplay(true);
+    } else {
+      lastFrameMs = performance.now();
+    }
+  });
+  window.addEventListener('blur', () => pauseGameplay(true));
+
   const ui = new UIController({
     onPlayLevel: (idx) => startLevel(idx),
     onOpenLevelSelect: () => {
@@ -315,18 +333,12 @@ function bootstrap() {
       ui.syncSound(muted);
       if (!muted) sound.playClick();
     },
-    onPause: () => {
-      if (state !== State.PLAYING) return;
-      sound.playClick();
-      sound.setAmbient(0);
-      input.clearAll();
-      state = State.PAUSED;
-      ui.showPause();
-    },
+    onPause: () => pauseGameplay(false),
     onResume: () => {
       if (state !== State.PAUSED) return;
       sound.playClick();
       input.clearAll();
+      lastFrameMs = performance.now();
       state = State.PLAYING;
       ui.hidePause();
     },
@@ -525,11 +537,7 @@ function bootstrap() {
 
     // Active Gameplay (State.PLAYING)
     if (input.justPressed.pause) {
-      sound.playClick();
-      sound.setAmbient(0);
-      input.clearAll();
-      state = State.PAUSED;
-      ui.showPause();
+      pauseGameplay(false);
       return;
     }
 
