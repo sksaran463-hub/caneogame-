@@ -386,9 +386,9 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
               player.vx += tx * glanceSign * glanceImpulse;
               player.vy += ty * glanceSign * glanceImpulse;
             }
-            if (player.invulnTimer <= 0 && Math.abs(vn) > 38) {
-              const dmg = Math.round(Math.min(22, Math.max(8, Math.abs(vn) * 0.075)));
-              applyHullDamage(player, dmg, 0.65, sound, particles, callbacks.onImpact);
+            if (player.invulnTimer <= 0 && Math.abs(vn) > 42) {
+              const dmg = Math.round(Math.min(18, Math.max(6, Math.abs(vn) * 0.062)));
+              applyHullDamage(player, dmg, 0.6, sound, particles, callbacks.onImpact);
             } else if (Math.abs(vn) > 45) {
               sound.playHit(0.42);
               particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 5, '#e0f2fe');
@@ -471,8 +471,9 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
               player.vx += tx * glanceSign * (36 - Math.abs(vt) * 0.4);
               player.vy += ty * glanceSign * (36 - Math.abs(vt) * 0.4);
             }
-            if (player.invulnTimer <= 0 && Math.abs(vn) > 36) {
-              applyHullDamage(player, 12, 0.45, sound, particles, callbacks.onImpact);
+            if (player.invulnTimer <= 0 && Math.abs(vn) > 40) {
+              const logDmg = Math.round(Math.min(13, Math.max(8, Math.abs(vn) * 0.048)));
+              applyHullDamage(player, logDmg, 0.45, sound, particles, callbacks.onImpact);
             } else if (Math.abs(vn) > 45) {
               sound.playHit(0.45);
               particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
@@ -525,9 +526,9 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
             const angleDiff = Math.atan2(Math.sin(bankAngle - player.angle), Math.cos(bankAngle - player.angle));
             player.angularVel += angleDiff * Math.min(2.4, outVel * 0.014);
           }
-          if (outVel > 100 && player.invulnTimer <= 0) {
-            applyHullDamage(player, 6, 0.25, sound, particles, callbacks.onImpact);
-          } else if (outVel > 55) {
+          if (outVel > 125 && player.invulnTimer <= 0) {
+            applyHullDamage(player, 5, 0.22, sound, particles, callbacks.onImpact);
+          } else if (outVel > 60) {
             sound.playHit(0.35);
             particles.emitSplash(player.x + bankOutNx * 8, player.y + bankOutNy * 8, 4, '#e0f2fe');
           }
@@ -543,7 +544,7 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
 function applyHullDamage(player, dmg, shakeStrength, sound, particles, onImpact) {
   player.hull = Math.max(0, player.hull - dmg);
   player.hitFlash = 0.16;
-  player.invulnTimer = 0.42;
+  player.invulnTimer = 0.54;
   player.stretch = 0.86;
   sound.playHit(1);
   particles.emitSplash(player.x, player.y, 14, '#f8fafc');
