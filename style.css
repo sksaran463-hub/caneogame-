@@ -60,6 +60,35 @@ body {
   height: 100%;
 }
 
+.damage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at center, rgba(239, 68, 68, 0) 56%, rgba(220, 38, 38, 0.36) 100%);
+  transition: opacity 140ms ease;
+}
+
+.damage-vignette.is-low-hull {
+  opacity: 0.45;
+  animation: vignettePulse 1.3s ease-in-out infinite;
+}
+
+.damage-vignette.is-impact {
+  opacity: 0.92;
+}
+
+@keyframes vignettePulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
 /* Full-screen 2D Menu Overlay over Animated Canvas River */
 .menu-screen {
   position: absolute;

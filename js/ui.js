@@ -26,6 +26,7 @@ export class UIController {
     this.elLevelSelect = document.getElementById('screen-level-select');
     this.elHowToPlay = document.getElementById('screen-how-to-play');
     this.elHud = document.getElementById('hud-overlay');
+    this.elDamageVignette = document.getElementById('damage-vignette');
     this.elPauseModal = document.getElementById('modal-pause');
     this.elOutcomeModal = document.getElementById('modal-outcome');
 
@@ -184,6 +185,9 @@ export class UIController {
     this.elHud.classList.add('is-hidden');
     this.elPauseModal.classList.add('is-hidden');
     this.elOutcomeModal.classList.add('is-hidden');
+    if (this.elDamageVignette) {
+      this.elDamageVignette.classList.remove('is-impact', 'is-low-hull');
+    }
   }
 
   showMainMenu() {
@@ -471,6 +475,19 @@ export class UIController {
       this.elHudHullFill.style.width = `${hullInt}%`;
       this.elHudHullFill.classList.toggle('is-warn', hullInt <= 60 && hullInt > 30);
       this.elHudHullFill.classList.toggle('is-critical', hullInt <= 30);
+    }
+
+    if (this.elDamageVignette) {
+      const impactOn = player.hitFlash > 0;
+      const lowHullOn = hullInt > 0 && hullInt <= 30;
+      if (this._cache.impactOn !== impactOn) {
+        this._cache.impactOn = impactOn;
+        this.elDamageVignette.classList.toggle('is-impact', impactOn);
+      }
+      if (this._cache.lowHullOn !== lowHullOn) {
+        this._cache.lowHullOn = lowHullOn;
+        this.elDamageVignette.classList.toggle('is-low-hull', lowHullOn);
+      }
     }
 
     const pwrInt = Math.round(player.power);
