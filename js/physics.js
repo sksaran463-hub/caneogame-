@@ -272,23 +272,38 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
     player.sampleIndex = subLoc.index;
     player.progress = subLoc.sample.progress;
 
-    // Slalom Checkpoints (checked per substep so fast canoes never skip gates)
+    // Slalom Checkpoints (checked per substep across bow/mid/stern so fast canoes never skip gates)
     for (let i = 0; i < level.checkpoints.length; i++) {
       const cp = level.checkpoints[i];
-      if (cp.cleared || cp.missed) continue;
-      if (player.sampleIndex > cp.sampleIndex + 12) {
-        cp.missed = true;
-        continue;
+      if (cp.cleared) continue;
+
+      let crossed = false;
+      for (let p = -1; p <= 1; p++) {
+        const hx = player.x + fwdX * (p * hullEndOff);
+        const hy = player.y + fwdY * (p * hullEndOff);
+        if (pointToSegmentDistSq(hx, hy, cp.left.x, cp.left.y, cp.right.x, cp.right.y) < 28 * 28) {
+          crossed = true;
+          break;
+        }
       }
-      const dSq = pointToSegmentDistSq(player.x, player.y, cp.left.x, cp.left.y, cp.right.x, cp.right.y);
-      if (dSq < 26 * 26) {
+
+      if (crossed) {
         cp.cleared = true;
+        cp.missed = false;
+        cp._flashTimer = 0.85;
         player.checkpointsCleared += 1;
         player.score += 150;
         player.power = Math.min(player.maxPower, player.power + 30);
         sound.playCheckpoint();
-        particles.emitSplash(cp.cx, cp.cy, 14, '#34d399');
-        if (callbacks.onCheckpoint) callbacks.onCheckpoint(player.checkpointsCleared, level.checkpoints.length);
+        particles.emitSplash(cp.cx, cp.cy, 15, '#34d399');
+        particles.emitSplash(cp.cx, cp.cy, 6, '#fde68a');
+        if (callbacks.onCheckpoint) {
+          callbacks.onCheckpoint(
+            player.checkpointsCleared,
+            level.requiredCheckpoints || level.checkpoints.length,
+            cp.id + 1
+          );
+        }
       }
     }
 

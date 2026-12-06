@@ -85,10 +85,10 @@ export const LEVELS = [
     code: 'LEVEL 2',
     name: 'RAPID CHALLENGE',
     difficulty: 'Medium',
-    summary: 'Dynamic hazards and dual objectives: beat the 75s clock and clear 5 of 6 checkpoints.',
+    summary: 'Dynamic hazards and dual objectives: finish within 75s and clear all 6 checkpoints.',
     distanceMeters: 2200,
     timeLimitSec: 75,
-    requiredCheckpoints: 5,
+    requiredCheckpoints: 6,
     checkpointCount: 6,
     currentZoneCount: 6,
     rockCount: 28,
@@ -220,6 +220,7 @@ export function buildLevel(levelIndex) {
       right: { x: cx + s.nx * halfSpan, y: cy + s.ny * halfSpan },
       cleared: false,
       missed: false,
+      _flashTimer: 0,
     });
   }
 

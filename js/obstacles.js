@@ -2,7 +2,7 @@
  * 2D Static Obstacles, Dynamic Hazards, Boost Currents, and Slalom Checkpoints.
  */
 
-export function updateDynamicHazards(level, timeSec) {
+export function updateDynamicHazards(level, timeSec, dt = 0) {
   for (let i = 0; i < level.logs.length; i++) {
     const log = level.logs[i];
     const s = level.samples[log.sampleIndex];
@@ -22,6 +22,15 @@ export function updateDynamicHazards(level, timeSec) {
     const driftSlope = Math.cos(phase) * 0.24;
     const rockSway = Math.sin(timeSec * 0.85 + log.seed) * 0.16;
     log.angle = s.angle + driftSlope + rockSway;
+  }
+
+  if (dt > 0 && level.checkpoints) {
+    for (let i = 0; i < level.checkpoints.length; i++) {
+      const cp = level.checkpoints[i];
+      if (cp._flashTimer > 0) {
+        cp._flashTimer = Math.max(0, cp._flashTimer - dt);
+      }
+    }
   }
 }
 
@@ -250,35 +259,79 @@ function drawWhirlpool(ctx, eddy, timeSec) {
 
 function drawCheckpointGate(ctx, cp, timeSec) {
   ctx.save();
-  ctx.strokeStyle = cp.cleared ? 'rgba(16, 185, 129, 0.85)' : 'rgba(251, 191, 36, 0.7)';
-  ctx.lineWidth = cp.cleared ? 3 : 2;
-  ctx.setLineDash([7, 7]);
-  ctx.beginPath();
-  ctx.moveTo(cp.left.x, cp.left.y);
-  ctx.lineTo(cp.right.x, cp.right.y);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  const flash = cp._flashTimer || 0;
 
   if (!cp.cleared) {
-    const pulse = 0.14 + Math.sin(timeSec * 5) * 0.05;
+    const pulse = 0.16 + Math.sin(timeSec * 5 + cp.id) * 0.06;
     ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 14;
     ctx.beginPath();
     ctx.moveTo(cp.left.x, cp.left.y);
     ctx.lineTo(cp.right.x, cp.right.y);
     ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.82)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(cp.left.x, cp.left.y);
+    ctx.lineTo(cp.right.x, cp.right.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.88)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(cp.left.x, cp.left.y);
+    ctx.lineTo(cp.right.x, cp.right.y);
+    ctx.stroke();
+
+    if (flash > 0) {
+      const progress = 1 - flash / 0.85;
+      const ringRadius = 18 + progress * 34;
+      ctx.strokeStyle = `rgba(110, 231, 183, ${(flash * 0.95).toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cp.cx, cp.cy, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
-  drawCheckpointBuoy(ctx, cp.left, cp.cleared);
-  drawCheckpointBuoy(ctx, cp.right, cp.cleared);
+  drawCheckpointBuoy(ctx, cp.left, cp.cleared, timeSec);
+  drawCheckpointBuoy(ctx, cp.right, cp.cleared, timeSec);
+
+  // Compact centered gate badge so collection state (number vs check) reads clearly
+  ctx.fillStyle = cp.cleared ? 'rgba(6, 78, 59, 0.9)' : 'rgba(15, 23, 42, 0.82)';
+  ctx.strokeStyle = cp.cleared ? '#34d399' : '#fbbf24';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(cp.cx, cp.cy, 10.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = cp.cleared ? '#6ee7b7' : '#fef3c7';
+  ctx.font = '700 10px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(cp.cleared ? '✓' : String(cp.id + 1), cp.cx, cp.cy + 0.5);
+
   ctx.restore();
 }
 
-function drawCheckpointBuoy(ctx, pt, cleared) {
+function drawCheckpointBuoy(ctx, pt, cleared, timeSec) {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ctx.beginPath();
   ctx.arc(pt.x + 2, pt.y + 3, 9, 0, Math.PI * 2);
   ctx.fill();
+
+  if (!cleared) {
+    const waveR = 11 + Math.sin(timeSec * 4.2) * 1.6;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, waveR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.fillStyle = cleared ? '#10b981' : '#f59e0b';
   ctx.beginPath();

@@ -454,11 +454,16 @@ kbd {
   background: var(--border-line);
 }
 
-.hud-objective {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: #67e8f9;
+.hud-objective .hud-value {
+  color: #fbbf24;
+}
+
+.hud-objective.is-complete .hud-label {
+  color: #6ee7b7;
+}
+
+.hud-objective.is-complete .hud-value {
+  color: var(--emerald);
 }
 
 .hud-meter {
@@ -735,6 +740,31 @@ kbd {
   font-size: 13px;
   font-weight: 700;
   color: #67e8f9;
+}
+
+.outcome-kicker.is-warn {
+  color: var(--amber);
+}
+
+.outcome-objectives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.outcome-obj-item {
+  color: var(--amber);
+}
+
+.outcome-obj-item.is-done {
+  color: var(--emerald);
 }
 
 .outcome-stats {

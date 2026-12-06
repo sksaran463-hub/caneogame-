@@ -17,6 +17,7 @@ const State = {
   HOW_TO_PLAY: 'HOW_TO_PLAY',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  INCOMPLETE: 'INCOMPLETE',
   WIN: 'WIN',
   LOSE: 'LOSE',
 };
@@ -298,6 +299,45 @@ function bootstrap() {
       ui.hidePause();
     },
     onRestart: () => startLevel(currentLevelIndex),
+    onContinueIncomplete: () => {
+      if (state !== State.INCOMPLETE || !level) return;
+      const nextCp = level.checkpoints.find((cp) => !cp.cleared);
+      if (!nextCp) return;
+      const timeLeft = level.timeLimitSec > 0 ? level.timeLimitSec - elapsedSec : Infinity;
+      if (player.capsized || timeLeft < 4) return;
+
+      sound.unlock();
+      sound.playClick();
+      const targetIdx = Math.max(4, nextCp.sampleIndex - 8);
+      const s = level.samples[targetIdx];
+      player.x = s.x;
+      player.y = s.y;
+      player.angle = s.angle;
+      player.angularVel = 0;
+      player.vx = s.tx * 95;
+      player.vy = s.ty * 95;
+      player.speed = 95;
+      player.sampleIndex = targetIdx;
+      player.progress = s.progress;
+      player.currentCondition = 'none';
+      player.inWhirlpool = false;
+      player.boostTimer = 0;
+      player.finished = false;
+
+      particles.clear();
+      input.clearAll();
+      camera.x = player.x;
+      camera.y = player.y;
+      camera.lookX = 0;
+      camera.lookY = 0;
+      camera.shake = 0;
+
+      state = State.PLAYING;
+      ui.showPlaying(level);
+      ui.updateHud({ level, player, elapsedSec, dt: 0 });
+      const rem = Math.max(1, level.requiredCheckpoints - player.checkpointsCleared);
+      ui.showCallout(`Continue! Collect ${rem} remaining checkpoint${rem === 1 ? '' : 's'}`, 1.8);
+    },
   });
 
   ui.syncSound(sound.isMuted());
@@ -328,6 +368,38 @@ function bootstrap() {
 
     ui.showOutcome({
       won,
+      incomplete: false,
+      canContinue: false,
+      finishReached: won,
+      level,
+      elapsedSec,
+      score: player.score,
+      checkpointsCleared: player.checkpointsCleared,
+      reason,
+    });
+  };
+
+  const finishLevelIncomplete = () => {
+    if (state !== State.PLAYING) return;
+    sound.setAmbient(0);
+    input.clearAll();
+    sound.playOutcome(false);
+
+    const rem = Math.max(1, level.requiredCheckpoints - player.checkpointsCleared);
+    const timeLeft = level.timeLimitSec > 0 ? level.timeLimitSec - elapsedSec : Infinity;
+    const canContinue = !player.capsized && timeLeft >= 4;
+    const nounVerb = rem === 1 ? 'checkpoint remains' : 'checkpoints remain';
+    const reason = canContinue
+      ? `You crossed the finish line, but ${rem} ${nounVerb} (${player.checkpointsCleared}/${level.requiredCheckpoints} collected). Continue to collect the remaining checkpoints or restart!`
+      : `You crossed the finish line with ${rem} checkpoint${rem === 1 ? '' : 's'} left (${player.checkpointsCleared}/${level.requiredCheckpoints}) and insufficient time to continue.`;
+
+    state = State.INCOMPLETE;
+    ui.updateHud({ level, player, elapsedSec, dt: 0 });
+    ui.showOutcome({
+      won: false,
+      incomplete: true,
+      canContinue,
+      finishReached: true,
       level,
       elapsedSec,
       score: player.score,
@@ -375,7 +447,7 @@ function bootstrap() {
       return;
     }
 
-    if (state === State.WIN || state === State.LOSE) {
+    if (state === State.WIN || state === State.LOSE || state === State.INCOMPLETE) {
       particles.update(dt);
       return;
     }
@@ -390,7 +462,7 @@ function bootstrap() {
     }
 
     elapsedSec += dt;
-    updateDynamicHazards(level, elapsedSec);
+    updateDynamicHazards(level, elapsedSec, dt);
 
     updatePlayerControls(player, input, dt, sound, particles, () => {
       ui.showCallout('Power Paddle!', 0.9);
@@ -407,7 +479,13 @@ function bootstrap() {
         else if (condition === 'cross') ui.showCallout('CROSS CURRENT', 0.9, 'cross');
       },
       onWhirlpoolEnter: () => ui.showCallout('WHIRLPOOL PULL!', 0.95, 'cross'),
-      onCheckpoint: (count, total) => ui.showCallout(`Gate Cleared (${count}/${total})`, 1.05),
+      onCheckpoint: (count, total) => {
+        if (count >= total) {
+          ui.showCallout(`All ${count}/${total} Checkpoints Cleared — Reach Finish!`, 1.7, 'boost');
+        } else {
+          ui.showCallout(`Checkpoint ${count}/${total} (+150)`, 1.15);
+        }
+      },
     });
 
     // Passive distance score
@@ -428,16 +506,13 @@ function bootstrap() {
     }
 
     if (level.timeLimitSec > 0 && elapsedSec >= level.timeLimitSec) {
-      finishLevel(false, `Time ran out before reaching the ${level.name} finish line.`);
+      finishLevel(false, `Time ran out before completing ${level.name}.`);
       return;
     }
 
     if (hasCrossedFinishLine(player, level)) {
       if (level.requiredCheckpoints > 0 && player.checkpointsCleared < level.requiredCheckpoints) {
-        finishLevel(
-          false,
-          `You crossed the finish line, but only cleared ${player.checkpointsCleared} of ${level.requiredCheckpoints} required checkpoints.`
-        );
+        finishLevelIncomplete();
       } else {
         finishLevel(true);
       }

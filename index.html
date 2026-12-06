@@ -85,7 +85,7 @@
                 <span id="level-2-status" class="level-status">Locked · Complete Level 1 to Unlock</span>
               </div>
               <h3 class="level-name">RAPID CHALLENGE</h3>
-              <p class="level-desc">Medium difficulty with dynamic drifting logs, whirlpools, and dual objectives: finish within 75s and clear 5 of 6 checkpoints.</p>
+              <p class="level-desc">Medium difficulty with dynamic drifting logs, whirlpools, and dual objectives: finish within 75s and clear all 6 checkpoints.</p>
               <p id="level-2-record" class="level-record tabular-nums">Complete Level 1 first</p>
               <button id="btn-start-level-2" type="button" class="btn btn-primary" disabled>Locked</button>
             </article>
@@ -164,7 +164,11 @@
               <span class="hud-label">Score</span>
               <span class="hud-value tabular-nums" id="hud-score">0</span>
             </div>
-            <div id="hud-objectives" class="hud-objective is-hidden">Gates 0/5 req</div>
+            <div class="hud-sep is-hidden" id="hud-obj-sep" aria-hidden="true"></div>
+            <div id="hud-objectives" class="hud-stat hud-objective is-hidden">
+              <span class="hud-label" id="hud-obj-label">Checkpoints</span>
+              <span class="hud-value tabular-nums" id="hud-obj-value">0/6</span>
+            </div>
           </div>
 
           <div class="hud-cluster">
@@ -250,6 +254,11 @@
           <h2 id="outcome-title" class="panel-title">Finish Line Reached!</h2>
           <p id="outcome-desc" class="panel-subtitle"></p>
 
+          <div id="outcome-objectives" class="outcome-objectives is-hidden">
+            <span id="outcome-obj-finish" class="outcome-obj-item">Finish: Pending</span>
+            <span id="outcome-obj-gates" class="outcome-obj-item">Checkpoints: 0/6</span>
+          </div>
+
           <div class="outcome-stats">
             <div class="outcome-stat">
               <span class="hud-label">Score</span>
@@ -266,6 +275,7 @@
           </div>
 
           <div class="modal-actions">
+            <button id="btn-outcome-continue" type="button" class="btn btn-primary is-hidden">Continue Run</button>
             <button id="btn-outcome-retry" type="button" class="btn btn-primary">Play Again</button>
             <button id="btn-outcome-next" type="button" class="btn btn-secondary is-hidden">Play Level 2</button>
             <button id="btn-outcome-menu" type="button" class="btn btn-ghost">Main Menu</button>

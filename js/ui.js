@@ -53,7 +53,10 @@ export class UIController {
     this.elHudTimer = document.getElementById('hud-timer');
     this.elHudTimerLabel = document.getElementById('hud-timer-label');
     this.elHudDistance = document.getElementById('hud-distance');
+    this.elHudObjSep = document.getElementById('hud-obj-sep');
     this.elHudObjectives = document.getElementById('hud-objectives');
+    this.elHudObjLabel = document.getElementById('hud-obj-label');
+    this.elHudObjValue = document.getElementById('hud-obj-value');
     this.elHudSpeed = document.getElementById('hud-speed');
     this.elHudHullText = document.getElementById('hud-hull-text');
     this.elHudHullFill = document.getElementById('hud-hull-fill');
@@ -78,9 +81,13 @@ export class UIController {
     this.elOutcomeKicker = document.getElementById('outcome-kicker');
     this.elOutcomeTitle = document.getElementById('outcome-title');
     this.elOutcomeDesc = document.getElementById('outcome-desc');
+    this.elOutcomeObjectives = document.getElementById('outcome-objectives');
+    this.elOutcomeObjFinish = document.getElementById('outcome-obj-finish');
+    this.elOutcomeObjGates = document.getElementById('outcome-obj-gates');
     this.elOutcomeScore = document.getElementById('outcome-score');
     this.elOutcomeTime = document.getElementById('outcome-time');
     this.elOutcomeBest = document.getElementById('outcome-best');
+    this.btnOutcomeContinue = document.getElementById('btn-outcome-continue');
     this.btnOutcomeRetry = document.getElementById('btn-outcome-retry');
     this.btnOutcomeNext = document.getElementById('btn-outcome-next');
     this.btnOutcomeMenu = document.getElementById('btn-outcome-menu');
@@ -126,6 +133,11 @@ export class UIController {
     this.btnPauseRestart.addEventListener('click', () => this.handlers.onRestart());
     this.btnPauseMenu.addEventListener('click', () => this.handlers.onBackToMenu());
 
+    if (this.btnOutcomeContinue) {
+      this.btnOutcomeContinue.addEventListener('click', () => {
+        if (this.handlers.onContinueIncomplete) this.handlers.onContinueIncomplete();
+      });
+    }
     this.btnOutcomeRetry.addEventListener('click', () => this.handlers.onRestart());
     this.btnOutcomeNext.addEventListener('click', () => this.handlers.onPlayLevel(1));
     this.btnOutcomeMenu.addEventListener('click', () => this.handlers.onBackToMenu());
@@ -190,7 +202,14 @@ export class UIController {
     this.elHudTimerLabel.textContent = level.timeLimitSec > 0 ? 'Time Left' : 'Time';
     this.elHudTimer.classList.remove('is-warn');
     this.elHudHullFill.classList.remove('is-warn', 'is-critical');
-    this.elHudObjectives.classList.toggle('is-hidden', level.requiredCheckpoints === 0);
+    const hasCp = level.requiredCheckpoints > 0;
+    if (this.elHudObjSep) this.elHudObjSep.classList.toggle('is-hidden', !hasCp);
+    this.elHudObjectives.classList.toggle('is-hidden', !hasCp);
+    this.elHudObjectives.classList.remove('is-complete');
+    if (hasCp) {
+      if (this.elHudObjLabel) this.elHudObjLabel.textContent = 'Checkpoints';
+      if (this.elHudObjValue) this.elHudObjValue.textContent = `0/${level.requiredCheckpoints}`;
+    }
     if (this.elHudTimingResult) this.elHudTimingResult.classList.add('is-hidden');
     if (this.elHudTimingCursor) this.elHudTimingCursor.classList.remove('is-perfect', 'is-good', 'is-poor');
     if (this.elHudTimingAccuracy) this.elHudTimingAccuracy.textContent = '—';
@@ -210,21 +229,56 @@ export class UIController {
     this.elPauseModal.classList.add('is-hidden');
   }
 
-  showOutcome({ won, level, elapsedSec, score, checkpointsCleared, reason }) {
+  showOutcome({
+    won,
+    incomplete = false,
+    canContinue = false,
+    finishReached = false,
+    level,
+    elapsedSec,
+    score,
+    checkpointsCleared,
+    reason,
+  }) {
     this.elPauseModal.classList.add('is-hidden');
     this.elOutcomeModal.classList.remove('is-hidden');
+    this.elOutcomeKicker.classList.toggle('is-warn', Boolean(incomplete));
 
     if (won) {
       this.elOutcomeKicker.textContent = `${level.code} · Victory`;
-      this.elOutcomeTitle.textContent = 'Finish Line Reached!';
+      this.elOutcomeTitle.textContent =
+        level.requiredCheckpoints > 0 ? 'Dual Objectives Complete!' : 'Finish Line Reached!';
       this.elOutcomeDesc.textContent =
         level.id === 0
           ? 'River Training complete. Level 2 (Rapid Challenge) is now unlocked!'
-          : `Rapid Challenge complete with ${checkpointsCleared}/${level.checkpointCount} checkpoints cleared!`;
+          : `Finish line crossed with all ${checkpointsCleared}/${level.requiredCheckpoints} checkpoints collected!`;
+    } else if (incomplete) {
+      const rem = Math.max(0, level.requiredCheckpoints - checkpointsCleared);
+      this.elOutcomeKicker.textContent = `${level.code} · Objective Incomplete`;
+      this.elOutcomeTitle.textContent = 'Checkpoints Remaining!';
+      this.elOutcomeDesc.textContent =
+        reason ||
+        `You reached the finish line, but ${rem} ${rem === 1 ? 'checkpoint remains' : 'checkpoints remain'} (${checkpointsCleared}/${level.requiredCheckpoints} collected).`;
     } else {
       this.elOutcomeKicker.textContent = `${level.code} · Run Ended`;
       this.elOutcomeTitle.textContent = 'Challenge Failed';
       this.elOutcomeDesc.textContent = reason;
+    }
+
+    if (this.elOutcomeObjectives) {
+      const hasCp = level.requiredCheckpoints > 0;
+      this.elOutcomeObjectives.classList.toggle('is-hidden', !hasCp);
+      if (hasCp) {
+        const finDone = Boolean(won || finishReached);
+        const cpDone = checkpointsCleared >= level.requiredCheckpoints;
+        const rem = Math.max(0, level.requiredCheckpoints - checkpointsCleared);
+        this.elOutcomeObjFinish.textContent = finDone ? 'Finish Line: Reached ✓' : 'Finish Line: Pending';
+        this.elOutcomeObjFinish.classList.toggle('is-done', finDone);
+        this.elOutcomeObjGates.textContent = cpDone
+          ? `Checkpoints: ${checkpointsCleared}/${level.requiredCheckpoints} ✓`
+          : `Checkpoints: ${checkpointsCleared}/${level.requiredCheckpoints} (${rem} left)`;
+        this.elOutcomeObjGates.classList.toggle('is-done', cpDone);
+      }
     }
 
     this.elOutcomeScore.textContent = String(Math.round(score));
@@ -232,9 +286,20 @@ export class UIController {
     const best = getBestTime(level.id);
     this.elOutcomeBest.textContent = best !== null ? formatTime(best) : '—';
 
+    const showContinue = Boolean(incomplete && canContinue);
+    if (this.btnOutcomeContinue) {
+      this.btnOutcomeContinue.classList.toggle('is-hidden', !showContinue);
+      if (showContinue) {
+        const rem = Math.max(0, level.requiredCheckpoints - checkpointsCleared);
+        this.btnOutcomeContinue.textContent = `Continue (${rem} Left)`;
+      }
+    }
+    this.btnOutcomeRetry.classList.toggle('btn-primary', !showContinue);
+    this.btnOutcomeRetry.classList.toggle('btn-secondary', showContinue);
+
     const showNext = won && level.id === 0 && isLevelUnlocked(1);
     this.btnOutcomeNext.classList.toggle('is-hidden', !showNext);
-    this.btnOutcomeRetry.textContent = won ? 'Play Again' : 'Try Again';
+    this.btnOutcomeRetry.textContent = won ? 'Play Again' : incomplete ? 'Restart Level' : 'Try Again';
   }
 
   showCallout(text, duration = 1.2, tone = '') {
@@ -282,10 +347,17 @@ export class UIController {
     }
 
     if (level.requiredCheckpoints > 0) {
-      const objStr = `Gates ${player.checkpointsCleared}/${level.requiredCheckpoints} req`;
+      const req = level.requiredCheckpoints;
+      const cleared = player.checkpointsCleared;
+      const done = cleared >= req;
+      const objStr = done ? `${cleared}/${req} ✓` : `${cleared}/${req}`;
+      const labelStr = done ? 'Finish!' : 'Checkpoints';
       if (this._cache.obj !== objStr) {
         this._cache.obj = objStr;
-        this.elHudObjectives.textContent = objStr;
+        if (this.elHudObjValue) this.elHudObjValue.textContent = objStr;
+        else this.elHudObjectives.textContent = `Checkpoints ${objStr}`;
+        if (this.elHudObjLabel) this.elHudObjLabel.textContent = labelStr;
+        this.elHudObjectives.classList.toggle('is-complete', done);
       }
     }
 
