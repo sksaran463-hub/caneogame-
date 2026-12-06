@@ -696,6 +696,25 @@ function bootstrap() {
 
     drawShorelineProps(ctx, level.bankProps, level.theme, minX, maxX, minY, maxY);
     ctx.restore();
+
+    if (state === State.PLAYING && player.boostTimer > 0) {
+      const alpha = Math.min(0.42, (player.boostTimer / 0.75) * 0.42);
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 8; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const xOff = side > 0 ? 14 + (i * 11) % 44 : viewportW - (14 + (i * 11) % 44);
+        const yBase = ((timeSec * 820 + i * 137) % (viewportH + 120)) - 60;
+        ctx.beginPath();
+        ctx.moveTo(xOff, yBase);
+        ctx.lineTo(xOff, yBase + 46);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   };
 
   // Single requestAnimationFrame game loop
