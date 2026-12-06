@@ -252,6 +252,18 @@ export class SoundManager {
     this._playNoiseBurst(1100, 520, 1.0, 0.08, 0.16, 0.02);
   }
 
+  playPowerReady() {
+    if (!this._canPlay('power_ready', 600)) return;
+    this._playTone('sine', 523.25, 659.25, 0.05, 0.11, 0);
+    this._playTone('sine', 783.99, 783.99, 0.055, 0.14, 0.06);
+  }
+
+  playStreak(streak = 3) {
+    if (!this._canPlay('streak', 140)) return;
+    const base = Math.min(880, 523.25 + streak * 24);
+    this._playTone('triangle', base, base * 1.25, 0.06, 0.14, 0);
+  }
+
   playWarning() {
     if (!this._canPlay('warning', 1200)) return;
     this._playTone('sine', 330, 310, 0.055, 0.1, 0);

@@ -146,9 +146,14 @@ export function updatePlayerControls(player, input, dt, sound, particles, callba
     player.strokeAnimTimer = Math.max(0, player.strokeAnimTimer - dt);
   }
 
+  const prevCooldown = player.boostCooldown;
   if (player.strokeCooldown > 0) player.strokeCooldown = Math.max(0, player.strokeCooldown - dt);
   if (player.boostTimer > 0) player.boostTimer = Math.max(0, player.boostTimer - dt);
   if (player.boostCooldown > 0) player.boostCooldown = Math.max(0, player.boostCooldown - dt);
+  if (prevCooldown > 0 && player.boostCooldown === 0) {
+    if (sound && sound.playPowerReady) sound.playPowerReady();
+    if (onPowerReady) onPowerReady();
+  }
   if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt);
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   player.stretch += (1 - player.stretch) * (1 - Math.exp(-10 * dt));
@@ -230,6 +235,7 @@ export function updatePlayerControls(player, input, dt, sound, particles, callba
       player.strokeCooldown = 0.24;
       if (sound) sound.playPaddle('perfect');
       if (onStreak && (player.timingStreak === 3 || player.timingStreak === 5 || (player.timingStreak >= 10 && player.timingStreak % 5 === 0))) {
+        if (sound && sound.playStreak) sound.playStreak(player.timingStreak);
         onStreak(player.timingStreak, streakBonus);
       }
       if (particles) {
