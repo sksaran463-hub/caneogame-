@@ -10,6 +10,7 @@ import { buildRiverSamples } from './river.js';
 const LEVEL2_UNLOCK_KEY = 'canoe_challenge_level2_unlocked';
 const BEST_TIME_PREFIX = 'canoe_challenge_best_time_';
 const BEST_SCORE_PREFIX = 'canoe_challenge_best_score_';
+const BEST_ACC_PREFIX = 'canoe_challenge_best_acc_';
 
 function createRng(seed) {
   let s = seed >>> 0;
@@ -137,6 +138,7 @@ export const LEVELS = [
 let memoryLevel2Unlocked = false;
 const memoryBestTimes = new Map();
 const memoryBestScores = new Map();
+const memoryBestAcc = new Map();
 
 export function isLevelUnlocked(levelId) {
   if (levelId === 0) return true;
@@ -179,7 +181,17 @@ export function getBestScore(levelId) {
   return memoryBestScores.has(levelId) ? memoryBestScores.get(levelId) : null;
 }
 
-export function saveLevelRecord(levelId, timeSec, score) {
+export function getBestAccuracy(levelId) {
+  try {
+    const val = parseInt(localStorage.getItem(`${BEST_ACC_PREFIX}${levelId}`) || '', 10);
+    if (Number.isFinite(val)) return val;
+  } catch {
+    // Ignore storage failures
+  }
+  return memoryBestAcc.has(levelId) ? memoryBestAcc.get(levelId) : null;
+}
+
+export function saveLevelRecord(levelId, timeSec, score, accuracyPct = null) {
   const roundedScore = Math.round(score);
   const roundedTime = Number(timeSec.toFixed(2));
   const prevTime = getBestTime(levelId);
@@ -202,9 +214,22 @@ export function saveLevelRecord(levelId, timeSec, score) {
       // Ignore
     }
   }
+  if (accuracyPct !== null && Number.isFinite(accuracyPct)) {
+    const roundedAcc = Math.max(0, Math.min(100, Math.round(accuracyPct)));
+    const prevAcc = getBestAccuracy(levelId);
+    if (prevAcc === null || roundedAcc > prevAcc) {
+      memoryBestAcc.set(levelId, roundedAcc);
+      try {
+        localStorage.setItem(`${BEST_ACC_PREFIX}${levelId}`, String(roundedAcc));
+      } catch {
+        // Ignore
+      }
+    }
+  }
   return {
     bestTime: getBestTime(levelId),
     bestScore: getBestScore(levelId),
+    bestAccuracy: getBestAccuracy(levelId),
     isNewBestTime,
     isNewBestScore,
   };

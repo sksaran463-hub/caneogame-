@@ -4,7 +4,7 @@
  * Playing HUD, Pause Modal, and Win/Lose Outcome Modal.
  */
 
-import { LEVELS, getBestScore, getBestTime, isLevelUnlocked } from './levels.js';
+import { LEVELS, getBestAccuracy, getBestScore, getBestTime, isLevelUnlocked } from './levels.js';
 import { TIMING_CONFIG, computeTimingAccuracyPct } from './player.js';
 
 export function formatTime(seconds) {
@@ -173,13 +173,21 @@ export class UIController {
 
     const t1 = getBestTime(0);
     const s1 = getBestScore(0);
+    const a1 = getBestAccuracy(0);
     this.elLevel1Record.textContent =
-      t1 !== null ? `Best: ${formatTime(t1)} · ${s1 ?? 0} pts` : 'Not completed yet';
+      t1 !== null
+        ? `Best: ${formatTime(t1)} · ${s1 ?? 0} pts${a1 !== null ? ` · ${a1}% acc` : ''}`
+        : 'Not completed yet';
 
     const t2 = getBestTime(1);
     const s2 = getBestScore(1);
+    const a2 = getBestAccuracy(1);
     this.elLevel2Record.textContent =
-      t2 !== null ? `Best: ${formatTime(t2)} · ${s2 ?? 0} pts` : l2Unlocked ? 'Ready for first run' : 'Complete Level 1 first';
+      t2 !== null
+        ? `Best: ${formatTime(t2)} · ${s2 ?? 0} pts${a2 !== null ? ` · ${a2}% acc` : ''}`
+        : l2Unlocked
+          ? 'Ready for first run'
+          : 'Complete Level 1 first';
   }
 
   hideAllOverlays() {

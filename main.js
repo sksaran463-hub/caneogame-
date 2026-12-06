@@ -7,7 +7,7 @@ import { SoundManager } from './assets/sound.js';
 import { LEVELS, buildLevel, isLevelUnlocked, saveLevelRecord, unlockLevel2 } from './js/levels.js';
 import { drawNextCheckpointGuide, drawObstaclesAndHazards, updateDynamicHazards } from './js/obstacles.js';
 import { createParticlePool, stepPhysics } from './js/physics.js';
-import { createPlayer, drawPlayerCanoe, updatePlayerControls } from './js/player.js';
+import { computeTimingAccuracyPct, createPlayer, drawPlayerCanoe, updatePlayerControls } from './js/player.js';
 import { drawRiverEnvironment, drawShorelineProps, getVisibleSampleRange } from './js/river.js';
 import { UIController } from './js/ui.js';
 
@@ -409,7 +409,12 @@ function bootstrap() {
       player.progress = 1;
       const bonus = Math.round(player.hull * 5);
       player.score += 500 + bonus;
-      const record = saveLevelRecord(level.id, finalTime, player.score);
+      const record = saveLevelRecord(
+        level.id,
+        finalTime,
+        player.score,
+        computeTimingAccuracyPct(player.timingStrokes)
+      );
       isNewBestTime = record.isNewBestTime;
       isNewBestScore = record.isNewBestScore;
       if (level.id === 0) {
