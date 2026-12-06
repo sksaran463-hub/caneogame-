@@ -5,7 +5,7 @@
  */
 
 import { LEVELS, getBestScore, getBestTime, isLevelUnlocked } from './levels.js';
-import { TIMING_CONFIG } from './player.js';
+import { TIMING_CONFIG, computeTimingAccuracyPct } from './player.js';
 
 export function formatTime(seconds) {
   const safe = Math.max(0, seconds);
@@ -94,6 +94,10 @@ export class UIController {
     this.elOutcomeHull = document.getElementById('outcome-hull');
     this.elOutcomeBest = document.getElementById('outcome-best');
     this.elOutcomeBestScore = document.getElementById('outcome-best-score');
+    this.elOutcomeStrokePerfect = document.getElementById('outcome-stroke-perfect');
+    this.elOutcomeStrokeGood = document.getElementById('outcome-stroke-good');
+    this.elOutcomeStrokePoor = document.getElementById('outcome-stroke-poor');
+    this.elOutcomeStrokeAcc = document.getElementById('outcome-stroke-acc');
     this.btnOutcomeContinue = document.getElementById('btn-outcome-continue');
     this.btnOutcomeRetry = document.getElementById('btn-outcome-retry');
     this.btnOutcomeNext = document.getElementById('btn-outcome-next');
@@ -279,6 +283,7 @@ export class UIController {
     checkpointsCleared = 0,
     isNewBestTime = false,
     isNewBestScore = false,
+    timingStrokes = null,
     reason = '',
   }) {
     this.elPauseModal.classList.add('is-hidden');
@@ -348,6 +353,14 @@ export class UIController {
     if (this.elOutcomeBestScore) {
       const bestScore = getBestScore(level.id);
       this.elOutcomeBestScore.textContent = bestScore !== null ? `${bestScore} pts` : '—';
+    }
+
+    if (this.elOutcomeStrokePerfect && timingStrokes) {
+      this.elOutcomeStrokePerfect.textContent = String(timingStrokes.perfect || 0);
+      this.elOutcomeStrokeGood.textContent = String(timingStrokes.good || 0);
+      this.elOutcomeStrokePoor.textContent = String(timingStrokes.poor || 0);
+      const accPct = computeTimingAccuracyPct(timingStrokes);
+      this.elOutcomeStrokeAcc.textContent = accPct !== null ? `${accPct}%` : '—';
     }
 
     const showContinue = Boolean(incomplete && canContinue);
@@ -531,12 +544,8 @@ export class UIController {
     }
 
     if (player.timingStrokes) {
-      const total =
-        player.timingStrokes.perfect + player.timingStrokes.good + player.timingStrokes.poor;
-      const baseAcc =
-        total > 0
-          ? `${Math.round(((player.timingStrokes.perfect + player.timingStrokes.good * 0.65) / total) * 100)}%`
-          : '—';
+      const accPct = computeTimingAccuracyPct(player.timingStrokes);
+      const baseAcc = accPct !== null ? `${accPct}%` : '—';
       const accStr = player.timingStreak >= 2 ? `${baseAcc} · x${player.timingStreak}` : baseAcc;
       if (this._cache.accuracy !== accStr) {
         this._cache.accuracy = accStr;

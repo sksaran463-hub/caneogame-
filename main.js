@@ -437,6 +437,7 @@ function bootstrap() {
       checkpointsCleared: player.checkpointsCleared,
       isNewBestTime,
       isNewBestScore,
+      timingStrokes: player.timingStrokes,
       reason,
     });
   };
@@ -467,6 +468,7 @@ function bootstrap() {
       score: player.score,
       hull: player.hull,
       checkpointsCleared: player.checkpointsCleared,
+      timingStrokes: player.timingStrokes,
       reason,
     });
   };

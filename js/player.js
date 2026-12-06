@@ -59,6 +59,13 @@ export function evaluateTimingZone(phase) {
   return 'poor';
 }
 
+export function computeTimingAccuracyPct(strokes) {
+  if (!strokes) return null;
+  const total = (strokes.perfect || 0) + (strokes.good || 0) + (strokes.poor || 0);
+  if (total <= 0) return null;
+  return Math.round((((strokes.perfect || 0) + (strokes.good || 0) * 0.65) / total) * 100);
+}
+
 export function createPlayer(startSample) {
   const initialClock = 0.08;
   return {
