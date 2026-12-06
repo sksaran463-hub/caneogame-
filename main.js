@@ -8,7 +8,7 @@ import { LEVELS, buildLevel, isLevelUnlocked, saveLevelRecord, unlockLevel2 } fr
 import { drawNextCheckpointGuide, drawObstaclesAndHazards, updateDynamicHazards } from './js/obstacles.js';
 import { createParticlePool, stepPhysics } from './js/physics.js';
 import { computeTimingAccuracyPct, createPlayer, drawPlayerCanoe, updatePlayerControls } from './js/player.js';
-import { drawRiverEnvironment, drawShorelineProps, getVisibleSampleRange } from './js/river.js';
+import { clampSampleIndex, drawRiverEnvironment, drawShorelineProps, getVisibleSampleRange } from './js/river.js';
 import { UIController } from './js/ui.js';
 
 const State = {
@@ -185,7 +185,7 @@ export function updateGameplayCamera(camera, player, level, viewportW, viewportH
   camera.lookY += (desiredLookY - camera.lookY) * lookSmooth;
 
   // Blend slightly toward local river centerline while keeping the canoe safely centered in viewport
-  const idx = Math.max(0, Math.min(level.samples.length - 1, player.sampleIndex));
+  const idx = clampSampleIndex(level.samples, player.sampleIndex);
   const riverSample = level.samples[idx];
   const rawTargetX = (player.x + camera.lookX) * 0.84 + riverSample.x * 0.16;
   const maxOffsetX = Math.min(85, halfViewW * 0.28);

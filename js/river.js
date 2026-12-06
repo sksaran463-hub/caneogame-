@@ -147,6 +147,11 @@ export function projectPointToRiverBank(samples, px, py, hintIndex, out) {
   return out;
 }
 
+export function clampSampleIndex(samples, idx) {
+  if (!samples || samples.length === 0) return 0;
+  return Math.max(0, Math.min(samples.length - 1, idx));
+}
+
 export function getVisibleSampleRange(samples, minY, maxY) {
   let startIdx = samples.length - 1;
   let endIdx = 0;
@@ -577,7 +582,7 @@ function drawDistanceMarkers(ctx, samples, totalMeters, minY, maxY) {
 
   for (let m = 500; m < totalMeters - 120; m += 500) {
     const targetProg = m / totalMeters;
-    const idx = Math.min(samples.length - 1, Math.max(0, Math.round(targetProg * (samples.length - 1))));
+    const idx = clampSampleIndex(samples, Math.round(targetProg * (samples.length - 1)));
     const s = samples[idx];
     if (!s || s.y < minY - 80 || s.y > maxY + 80) continue;
 
