@@ -24,7 +24,7 @@ const State = {
 
 function createInputController(onFirstGesture) {
   const held = { left: false, right: false, paddle: false, power: false };
-  const justPressed = { paddle: false, power: false, pause: false, mute: false, restart: false };
+  const justPressed = { paddle: false, power: false, pause: false, mute: false, restart: false, confirm: false };
   const rawDown = new Set();
   const touchDown = { left: false, right: false, paddle: false, power: false };
   let gestureUnlocked = false;
@@ -74,6 +74,12 @@ function createInputController(onFirstGesture) {
     }
     if (!repeat && e.code === 'KeyR') {
       justPressed.restart = true;
+    }
+    if (!repeat && e.code === 'Enter') {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (tag !== 'BUTTON' && tag !== 'A') {
+        justPressed.confirm = true;
+      }
     }
   });
 
@@ -136,6 +142,7 @@ function createInputController(onFirstGesture) {
       justPressed.pause = false;
       justPressed.mute = false;
       justPressed.restart = false;
+      justPressed.confirm = false;
     },
     consumeFrame() {
       justPressed.paddle = false;
@@ -143,6 +150,7 @@ function createInputController(onFirstGesture) {
       justPressed.pause = false;
       justPressed.mute = false;
       justPressed.restart = false;
+      justPressed.confirm = false;
     },
   };
 }
@@ -496,6 +504,25 @@ function bootstrap() {
     ) {
       startLevel(currentLevelIndex);
       return;
+    }
+
+    if (input.justPressed.confirm) {
+      if (state === State.MAIN_MENU) {
+        startLevel(0);
+        return;
+      }
+      if (state === State.PAUSED) {
+        sound.playClick();
+        input.clearAll();
+        lastFrameMs = performance.now();
+        state = State.PLAYING;
+        ui.hidePause();
+        return;
+      }
+      if (state === State.WIN || state === State.LOSE) {
+        startLevel(currentLevelIndex);
+        return;
+      }
     }
 
     if (state === State.PAUSED) {
