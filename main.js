@@ -24,7 +24,7 @@ const State = {
 
 function createInputController(onFirstGesture) {
   const held = { left: false, right: false, paddle: false, power: false };
-  const justPressed = { paddle: false, power: false, pause: false };
+  const justPressed = { paddle: false, power: false, pause: false, mute: false, restart: false };
   const rawDown = new Set();
   const touchDown = { left: false, right: false, paddle: false, power: false };
   let gestureUnlocked = false;
@@ -68,6 +68,12 @@ function createInputController(onFirstGesture) {
     }
     if (!repeat && e.code === 'Escape') {
       justPressed.pause = true;
+    }
+    if (!repeat && e.code === 'KeyM') {
+      justPressed.mute = true;
+    }
+    if (!repeat && e.code === 'KeyR') {
+      justPressed.restart = true;
     }
   });
 
@@ -128,11 +134,15 @@ function createInputController(onFirstGesture) {
       justPressed.paddle = false;
       justPressed.power = false;
       justPressed.pause = false;
+      justPressed.mute = false;
+      justPressed.restart = false;
     },
     consumeFrame() {
       justPressed.paddle = false;
       justPressed.power = false;
       justPressed.pause = false;
+      justPressed.mute = false;
+      justPressed.restart = false;
     },
   };
 }
@@ -450,6 +460,25 @@ function bootstrap() {
   };
 
   const update = (dt) => {
+    if (input.justPressed.mute) {
+      sound.unlock();
+      const muted = sound.toggleMute();
+      ui.syncSound(muted);
+      if (!muted) sound.playClick();
+    }
+
+    if (
+      input.justPressed.restart &&
+      (state === State.PLAYING ||
+        state === State.PAUSED ||
+        state === State.WIN ||
+        state === State.LOSE ||
+        state === State.INCOMPLETE)
+    ) {
+      startLevel(currentLevelIndex);
+      return;
+    }
+
     if (state === State.PAUSED) {
       if (input.justPressed.pause) {
         sound.playClick();
