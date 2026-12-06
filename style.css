@@ -172,15 +172,16 @@ body {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .btn:hover:not(:disabled) {
   transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: translateY(0) scale(0.97);
 }
 
 .btn:disabled {
@@ -264,6 +265,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.level-card:not(.is-locked):hover {
+  transform: translateY(-2px);
+  border-color: rgba(103, 232, 249, 0.45);
+  box-shadow: 0 10px 24px rgba(2, 12, 18, 0.42);
 }
 
 .level-card.is-locked {
@@ -596,6 +604,17 @@ kbd {
 
 .hud-fill-hull.is-critical {
   background: var(--danger);
+  animation: critPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes critPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
 }
 
 .hud-fill-power {
@@ -724,6 +743,16 @@ kbd {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.hud-icon-btn:hover {
+  background: rgba(21, 63, 79, 0.96);
+  border-color: rgba(148, 210, 219, 0.45);
+}
+
+.hud-icon-btn:active {
+  transform: scale(0.94);
 }
 
 .hud-callout {
@@ -794,6 +823,12 @@ kbd {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 90ms ease, filter 90ms ease;
+}
+
+.touch-btn:active {
+  transform: scale(0.95);
+  filter: brightness(1.1);
 }
 
 .touch-btn-primary {
@@ -816,6 +851,7 @@ kbd {
   justify-content: center;
   padding: 20px;
   background: rgba(4, 16, 22, 0.78);
+  animation: fadeIn 150ms ease-out;
 }
 
 .modal-box {
@@ -829,6 +865,18 @@ kbd {
   flex-direction: column;
   gap: 16px;
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+  animation: modalIn 170ms ease-out;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .outcome-kicker {

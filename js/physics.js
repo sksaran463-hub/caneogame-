@@ -7,22 +7,36 @@ import { locateOnRiver, projectPointToRiverBank } from './river.js';
 
 const bankProjScratch = { lateral: 0, nx: 1, ny: 0, halfWidth: 120, angle: 0 };
 
-export function createParticlePool(capacity = 260) {
+export function createParticlePool(capacity = 320) {
   const pool = new Array(capacity);
   for (let i = 0; i < capacity; i++) {
-    pool[i] = { active: false, x: 0, y: 0, vx: 0, vy: 0, size: 3, life: 0, maxLife: 0.5, color: '#e0f2fe' };
+    pool[i] = {
+      active: false,
+      kind: 'bubble',
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      size: 3,
+      grow: 3.5,
+      life: 0,
+      maxLife: 0.5,
+      color: '#e0f2fe',
+    };
   }
   let cursor = 0;
 
-  const spawn = (x, y, vx, vy, size, life, color) => {
+  const spawn = (kind, x, y, vx, vy, size, grow, life, color) => {
     const p = pool[cursor];
     cursor = (cursor + 1) % capacity;
     p.active = true;
+    p.kind = kind;
     p.x = x;
     p.y = y;
     p.vx = vx;
     p.vy = vy;
     p.size = size;
+    p.grow = grow;
     p.life = life;
     p.maxLife = life;
     p.color = color;
@@ -32,22 +46,55 @@ export function createParticlePool(capacity = 260) {
     clear() {
       for (let i = 0; i < capacity; i++) pool[i].active = false;
     },
-    emitWake(x, y, vx, vy) {
+    emitWake(x, y, vx, vy, color = 'rgba(224, 247, 250, 0.72)') {
       spawn(
+        'bubble',
         x + (Math.random() - 0.5) * 6,
         y + (Math.random() - 0.5) * 6,
         vx * 0.14 + (Math.random() - 0.5) * 20,
         vy * 0.14 + (Math.random() - 0.5) * 20,
-        3.2 + Math.random() * 2,
-        0.48,
-        'rgba(224, 247, 250, 0.72)'
+        3.0 + Math.random() * 2,
+        4.0,
+        0.46,
+        color
       );
     },
     emitSplash(x, y, count = 12, color = '#e0f2fe') {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const spd = 40 + Math.random() * 130;
-        spawn(x, y, Math.cos(a) * spd, Math.sin(a) * spd, 3 + Math.random() * 3, 0.42, color);
+        const spd = 45 + Math.random() * 135;
+        const kind = i % 3 === 0 ? 'bubble' : 'droplet';
+        spawn(
+          kind,
+          x + Math.cos(a) * 3,
+          y + Math.sin(a) * 3,
+          Math.cos(a) * spd,
+          Math.sin(a) * spd,
+          kind === 'droplet' ? 2.2 + Math.random() * 1.8 : 2.8 + Math.random() * 2.5,
+          kind === 'droplet' ? -1.4 : 3.2,
+          0.38 + Math.random() * 0.1,
+          color
+        );
+      }
+    },
+    emitRipple(x, y, color = 'rgba(224, 247, 250, 0.8)', size = 8, life = 0.42) {
+      spawn('ring', x, y, 0, 0, size, 36, life, color);
+    },
+    emitSpark(x, y, count = 8, color = '#fde68a') {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 55 + Math.random() * 110;
+        spawn(
+          'spark',
+          x,
+          y,
+          Math.cos(a) * spd,
+          Math.sin(a) * spd,
+          2.2 + Math.random() * 1.6,
+          -2.4,
+          0.34 + Math.random() * 0.12,
+          color
+        );
       }
     },
     update(dt) {
@@ -64,20 +111,39 @@ export function createParticlePool(capacity = 260) {
         p.vy *= damp;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.size += 3.5 * dt;
+        p.size = Math.max(0.6, p.size + p.grow * dt);
       }
     },
-    draw(ctx) {
+    draw(ctx, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
+      ctx.save();
+      ctx.lineCap = 'round';
       for (let i = 0; i < capacity; i++) {
         const p = pool[i];
         if (!p.active) continue;
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = alpha;
+        if (p.kind === 'ring') {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.8 * alpha + 0.6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.kind === 'droplet') {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.size * 0.85;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 0.032, p.y - p.vy * 0.032);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      ctx.globalAlpha = 1;
+      ctx.restore();
     },
   };
 }
@@ -154,18 +220,20 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
               player.score += 50;
             }
             particles.emitSplash(player.x, player.y, 7, '#7dd3fc');
+            particles.emitRipple(player.x, player.y, 'rgba(125, 211, 252, 0.7)', 10, 0.42);
           }
         }
       }
     }
   }
 
-  // Non-repeating HUD feedback when entering/switching/leaving meaningful current condition
+  // Non-repeating HUD & audio feedback when entering/switching/leaving meaningful current condition
   if (domZone && maxZoneWeight >= 0.28) {
     const align = fwdX * domZone.dirX + fwdY * domZone.dirY;
     const nextCond = align >= 0.72 ? 'boost' : align <= -0.72 ? 'against' : 'cross';
     if (player.currentCondition !== nextCond) {
       player.currentCondition = nextCond;
+      if (sound && sound.playCurrentZone) sound.playCurrentZone(nextCond);
       if (callbacks.onCurrentChange) callbacks.onCurrentChange(nextCond, domZone);
     }
   } else if (maxZoneWeight < 0.14 && player.currentCondition !== 'none') {
@@ -224,16 +292,21 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
     if (!player.inWhirlpool) {
       player.inWhirlpool = true;
       player.whirlpoolFxTimer = 0;
-      particles.emitSplash(player.x, player.y, 7, '#67e8f9');
+      particles.emitSplash(player.x, player.y, 8, '#67e8f9');
+      particles.emitRipple(player.x, player.y, 'rgba(103, 232, 249, 0.85)', 12, 0.45);
+      if (sound && sound.playWhirlpool) sound.playWhirlpool(true);
       if (callbacks.onWhirlpoolEnter) callbacks.onWhirlpoolEnter(maxWhirlpoolPull);
     }
     player.whirlpoolFxTimer = (player.whirlpoolFxTimer || 0) - dt;
     if (player.whirlpoolFxTimer <= 0) {
-      player.whirlpoolFxTimer = 0.11;
-      particles.emitWake(player.x, player.y, -player.vx * 0.35, -player.vy * 0.35);
+      player.whirlpoolFxTimer = 0.1;
+      particles.emitWake(player.x, player.y, -player.vx * 0.35, -player.vy * 0.35, 'rgba(125, 211, 252, 0.72)');
     }
-  } else {
+  } else if (player.inWhirlpool) {
     player.inWhirlpool = false;
+    particles.emitRipple(player.x, player.y, 'rgba(167, 243, 208, 0.75)', 10, 0.36);
+    if (sound && sound.playWhirlpool) sound.playWhirlpool(false);
+    if (callbacks.onWhirlpoolExit) callbacks.onWhirlpoolExit();
   }
 
   // Clamp velocity to configurable maximum speed (with smooth boost/current headroom)
@@ -308,7 +381,8 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
             : player.maxPower;
         sound.playCheckpoint();
         particles.emitSplash(cp.cx, cp.cy, 15, '#34d399');
-        particles.emitSplash(cp.cx, cp.cy, 6, '#fde68a');
+        particles.emitSpark(cp.cx, cp.cy, 10, '#fde68a');
+        particles.emitRipple(cp.cx, cp.cy, 'rgba(110, 231, 183, 0.9)', 14, 0.5);
         if (callbacks.onCheckpoint) {
           callbacks.onCheckpoint(
             player.checkpointsCleared,
@@ -400,10 +474,13 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
             }
             if (player.invulnTimer <= 0 && Math.abs(vn) > 42) {
               const dmg = Math.round(Math.min(18, Math.max(6, Math.abs(vn) * 0.062)));
-              applyHullDamage(player, dmg, 0.6, sound, particles, callbacks.onImpact);
+              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 12, '#e0f2fe');
+              particles.emitRipple(player.x - hitNx * 8, player.y - hitNy * 8, 'rgba(248, 250, 252, 0.78)', 9, 0.38);
+              applyHullDamage(player, dmg, 0.6, 'rock', sound, particles, callbacks.onImpact);
             } else if (Math.abs(vn) > 45) {
-              sound.playHit(0.42);
-              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 5, '#e0f2fe');
+              if (sound.playCollision) sound.playCollision('rock', 0.42);
+              else sound.playHit(0.42);
+              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
             }
             rockResponded = true;
           }
@@ -485,9 +562,12 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
             }
             if (player.invulnTimer <= 0 && Math.abs(vn) > 40) {
               const logDmg = Math.round(Math.min(13, Math.max(8, Math.abs(vn) * 0.048)));
-              applyHullDamage(player, logDmg, 0.45, sound, particles, callbacks.onImpact);
+              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 10, '#fde68a');
+              particles.emitRipple(player.x - hitNx * 8, player.y - hitNy * 8, 'rgba(253, 230, 138, 0.75)', 9, 0.36);
+              applyHullDamage(player, logDmg, 0.45, 'log', sound, particles, callbacks.onImpact);
             } else if (Math.abs(vn) > 45) {
-              sound.playHit(0.45);
+              if (sound.playCollision) sound.playCollision('log', 0.45);
+              else sound.playHit(0.45);
               particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
             }
             logResponded = true;
@@ -539,10 +619,12 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
             player.angularVel += angleDiff * Math.min(2.4, outVel * 0.014);
           }
           if (outVel > 125 && player.invulnTimer <= 0) {
-            applyHullDamage(player, 5, 0.22, sound, particles, callbacks.onImpact);
+            particles.emitSplash(player.x + bankOutNx * 8, player.y + bankOutNy * 8, 9, '#cbd5e1');
+            applyHullDamage(player, 5, 0.22, 'bank', sound, particles, callbacks.onImpact);
           } else if (outVel > 60) {
-            sound.playHit(0.35);
-            particles.emitSplash(player.x + bankOutNx * 8, player.y + bankOutNy * 8, 4, '#e0f2fe');
+            if (sound.playCollision) sound.playCollision('bank', 0.38);
+            else sound.playHit(0.35);
+            particles.emitSplash(player.x + bankOutNx * 8, player.y + bankOutNy * 8, 5, '#e0f2fe');
           }
           bankResponded = true;
         }
@@ -553,14 +635,15 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
   player.speed = Math.hypot(player.vx, player.vy);
 }
 
-function applyHullDamage(player, dmg, shakeStrength, sound, particles, onImpact) {
+function applyHullDamage(player, dmg, shakeStrength, kind, sound, particles, onImpact) {
   player.hull = Math.max(0, player.hull - dmg);
   player.hitFlash = 0.16;
   player.invulnTimer = 0.54;
   player.stretch = 0.86;
-  sound.playHit(1);
-  particles.emitSplash(player.x, player.y, 14, '#f8fafc');
-  if (onImpact) onImpact(dmg, shakeStrength);
+  if (sound.playCollision) sound.playCollision(kind, 1);
+  else sound.playHit(1);
+  particles.emitSplash(player.x, player.y, 12, '#f8fafc');
+  if (onImpact) onImpact(dmg, shakeStrength, kind);
   if (player.hull <= 0) {
     player.capsized = true;
   }

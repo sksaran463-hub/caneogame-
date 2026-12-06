@@ -175,9 +175,12 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
     player.vx += fwdX * MOVEMENT_CONFIG.boostImpulse;
     player.vy += fwdY * MOVEMENT_CONFIG.boostImpulse;
     player.stretch = 1.13;
-    if (sound) sound.playPaddle(true);
+    player.boostTrailTimer = 0;
+    if (sound) sound.playPaddle('power');
     if (particles) {
-      particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 8, '#67e8f9');
+      particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 10, '#67e8f9');
+      if (particles.emitSpark) particles.emitSpark(player.x - fwdX * 18, player.y - fwdY * 18, 8, '#fde68a');
+      if (particles.emitRipple) particles.emitRipple(player.x - fwdX * 12, player.y - fwdY * 12, 'rgba(103, 232, 249, 0.85)', 10, 0.44);
     }
     if (onPowerBoost) onPowerBoost();
   }
@@ -186,6 +189,12 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
   if (isBoosting) {
     player.vx += fwdX * MOVEMENT_CONFIG.boostAccel * dt;
     player.vy += fwdY * MOVEMENT_CONFIG.boostAccel * dt;
+    player.boostTrailTimer = (player.boostTrailTimer || 0) - dt;
+    if (particles && player.boostTrailTimer <= 0) {
+      player.boostTrailTimer = 0.065;
+      particles.emitWake(player.x - fwdX * 22, player.y - fwdY * 22, -fwdX * 120, -fwdY * 120, 'rgba(103, 232, 249, 0.82)');
+      if (particles.emitSpark) particles.emitSpark(player.x - fwdX * 22, player.y - fwdY * 22, 1, '#fde68a');
+    }
   }
 
   // Reflect boost availability/cooldown cleanly on HUD power meter
@@ -213,9 +222,11 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
       player.score += TIMING_CONFIG.perfectScore;
       player.stretch = Math.max(player.stretch, 1.08);
       player.strokeCooldown = 0.24;
-      if (sound) sound.playPaddle(true);
+      if (sound) sound.playPaddle('perfect');
       if (particles) {
-        particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 6, '#34d399');
+        particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 7, '#34d399');
+        if (particles.emitSpark) particles.emitSpark(player.x - fwdX * 16, player.y - fwdY * 16, 6, '#fde68a');
+        if (particles.emitRipple) particles.emitRipple(player.x - fwdX * 14, player.y - fwdY * 14, 'rgba(52, 211, 153, 0.85)', 8, 0.38);
       }
     } else if (zone === 'good') {
       player.timingFeedback = 'GOOD!';
@@ -228,8 +239,9 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
       player.score += TIMING_CONFIG.goodScore;
       player.stretch = Math.max(player.stretch, 1.04);
       player.strokeCooldown = 0.28;
-      if (sound) sound.playPaddle(false);
+      if (sound) sound.playPaddle('good');
       if (particles) {
+        particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 4, '#bae6fd');
         particles.emitWake(player.x - fwdX * 18, player.y - fwdY * 18, -fwdX * 95, -fwdY * 95);
       }
     } else {
@@ -239,8 +251,9 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
       player.strokeAccelMult = TIMING_CONFIG.poorAccelMult;
       player.strokeBonusTimer = TIMING_CONFIG.poorDuration;
       player.strokeCooldown = 0.34;
-      if (sound) sound.playPaddle(false);
+      if (sound) sound.playPaddle('poor');
       if (particles) {
+        if (particles.emitRipple) particles.emitRipple(player.x - fwdX * 14, player.y - fwdY * 14, 'rgba(248, 113, 113, 0.45)', 5, 0.3);
         particles.emitWake(player.x - fwdX * 18, player.y - fwdY * 18, -fwdX * 55, -fwdY * 55);
       }
     }
@@ -279,8 +292,8 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
 
   if (input.held.paddle || isBoosting) {
     if (player.strokeCooldown <= 0) {
-      player.strokeCooldown = isBoosting ? 0.22 : 0.34;
-      if (sound) sound.playPaddle(isBoosting);
+      player.strokeCooldown = isBoosting ? 0.24 : 0.36;
+      if (sound && !isBoosting) sound.playPaddle('stroke');
       if (particles) {
         particles.emitWake(player.x - fwdX * 18, player.y - fwdY * 18, -fwdX * 85, -fwdY * 85);
       }
@@ -342,9 +355,16 @@ export class PlayerRenderer {
     this._traceHull(ctx, halfLen, halfBeam);
     ctx.fill();
 
-    // Gunwale trim
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = canoe.hitFlash > 0 ? '#fecaca' : '#fde68a';
+    // Gunwale trim (subtle critical-hull warning pulse when <= 30%)
+    const isCritHull = canoe.hull > 0 && canoe.hull <= 30 && canoe.hitFlash <= 0;
+    const critPulse = isCritHull ? 0.5 + Math.sin(timeSec * 10) * 0.35 : 0;
+    ctx.lineWidth = isCritHull ? 2.6 : 2;
+    ctx.strokeStyle =
+      canoe.hitFlash > 0
+        ? '#fecaca'
+        : isCritHull
+          ? `rgba(248, 113, 113, ${critPulse.toFixed(2)})`
+          : '#fde68a';
     ctx.stroke();
 
     // Outer dark waterline edge
@@ -433,13 +453,26 @@ export class PlayerRenderer {
     ctx.stroke();
 
     // Trailing stern ripple arcs behind canoe
-    ctx.strokeStyle = `rgba(224, 247, 250, ${(wakeAlpha * 0.55).toFixed(2)})`;
-    ctx.lineWidth = 1.6;
-    const drift = (timeSec * 22) % 12;
+    ctx.strokeStyle = isPower
+      ? `rgba(253, 230, 138, ${(wakeAlpha * 0.7).toFixed(2)})`
+      : `rgba(224, 247, 250, ${(wakeAlpha * 0.55).toFixed(2)})`;
+    ctx.lineWidth = isPower ? 2.1 : 1.6;
+    const drift = (timeSec * (isPower ? 30 : 22)) % 12;
     for (let r = 0; r < 2; r++) {
       const dist = halfLen + 8 + drift + r * 12;
       ctx.beginPath();
       ctx.arc(-dist, 0, 5 + r * 4 + speedRatio * 4, -0.75, 0.75);
+      ctx.stroke();
+    }
+
+    if (isPower) {
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.55)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-halfLen - 2, -3);
+      ctx.lineTo(-halfLen - 26 - ripple * 1.5, -6);
+      ctx.moveTo(-halfLen - 2, 3);
+      ctx.lineTo(-halfLen - 26 + ripple * 1.5, 6);
       ctx.stroke();
     }
 

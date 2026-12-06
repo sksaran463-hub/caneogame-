@@ -22,11 +22,18 @@ const State = {
   LOSE: 'LOSE',
 };
 
-function createInputController() {
+function createInputController(onFirstGesture) {
   const held = { left: false, right: false, paddle: false, power: false };
   const justPressed = { paddle: false, power: false, pause: false };
   const rawDown = new Set();
   const touchDown = { left: false, right: false, paddle: false, power: false };
+  let gestureUnlocked = false;
+  const notifyGesture = () => {
+    if (!gestureUnlocked && onFirstGesture) {
+      gestureUnlocked = true;
+      onFirstGesture();
+    }
+  };
 
   const keyToAction = {
     KeyA: 'left',
@@ -46,6 +53,7 @@ function createInputController() {
   };
 
   window.addEventListener('keydown', (e) => {
+    notifyGesture();
     if (['Space', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();
     }
@@ -62,6 +70,8 @@ function createInputController() {
       justPressed.pause = true;
     }
   });
+
+  window.addEventListener('pointerdown', notifyGesture, { passive: true });
 
   window.addEventListener('keyup', (e) => {
     rawDown.delete(e.code);
@@ -189,8 +199,8 @@ function bootstrap() {
   const ctx = canvas.getContext('2d', { alpha: false });
 
   const sound = new SoundManager();
-  const input = createInputController();
-  const particles = createParticlePool(240);
+  const input = createInputController(() => sound.unlock());
+  const particles = createParticlePool(320);
 
   let state = State.MAIN_MENU;
   let currentLevelIndex = 0;
@@ -351,7 +361,7 @@ function bootstrap() {
     if (state !== State.PLAYING) return;
     sound.setAmbient(0);
     input.clearAll();
-    sound.playOutcome(won);
+    sound.playOutcome(won, false);
 
     if (won) {
       player.finished = true;
@@ -364,6 +374,8 @@ function bootstrap() {
       }
       particles.emitSplash(player.x, player.y, 18, '#fbbf24');
       particles.emitSplash(player.x, player.y, 14, '#34d399');
+      if (particles.emitSpark) particles.emitSpark(player.x, player.y, 14, '#fef08a');
+      if (particles.emitRipple) particles.emitRipple(player.x, player.y, 'rgba(251, 191, 36, 0.9)', 14, 0.65);
       ui.updateHud({ level, player, elapsedSec, dt: 0 });
       state = State.WIN;
     } else {
@@ -387,7 +399,7 @@ function bootstrap() {
     if (state !== State.PLAYING) return;
     sound.setAmbient(0);
     input.clearAll();
-    sound.playOutcome(false);
+    sound.playOutcome(false, true);
 
     const rem = Math.max(1, level.requiredCheckpoints - player.checkpointsCleared);
     const timeLeft = level.timeLimitSec > 0 ? level.timeLimitSec - elapsedSec : Infinity;
@@ -444,6 +456,7 @@ function bootstrap() {
 
     if (state === State.PAUSED) {
       if (input.justPressed.pause) {
+        sound.playClick();
         input.clearAll();
         state = State.PLAYING;
         ui.hidePause();
@@ -458,6 +471,7 @@ function bootstrap() {
 
     // Active Gameplay (State.PLAYING)
     if (input.justPressed.pause) {
+      sound.playClick();
       sound.setAmbient(0);
       input.clearAll();
       state = State.PAUSED;
@@ -477,6 +491,7 @@ function bootstrap() {
         camera.shake = Math.min(1, camera.shake + shake);
         if (player.hull > 0 && player.hull <= 30 && !lowHullWarned) {
           lowHullWarned = true;
+          if (sound.playWarning) sound.playWarning();
           ui.showCallout(`Hull Critical (${Math.round(player.hull)}%)!`, 1.4, 'against');
         } else if (dmg > 0) {
           ui.showCallout(`Hull Hit (-${dmg}%)`, 0.9, 'against');
@@ -488,6 +503,7 @@ function bootstrap() {
         else if (condition === 'cross') ui.showCallout('CROSS CURRENT', 0.9, 'cross');
       },
       onWhirlpoolEnter: () => ui.showCallout('WHIRLPOOL PULL!', 1.0, 'cross'),
+      onWhirlpoolExit: () => ui.showCallout('Escaped Whirlpool!', 0.85, 'checkpoint'),
       onCheckpoint: (count, total) => {
         ui.pulseObjectives();
         if (count >= total) {
@@ -519,6 +535,7 @@ function bootstrap() {
       const timeLeft = level.timeLimitSec - elapsedSec;
       if (timeLeft <= 15 && timeLeft > 0 && !lowTimeWarned) {
         lowTimeWarned = true;
+        if (sound.playWarning) sound.playWarning();
         ui.showCallout('15s Remaining — Sprint to Finish!', 1.5, 'against');
       }
       if (elapsedSec >= level.timeLimitSec) {
@@ -565,7 +582,7 @@ function bootstrap() {
         : elapsedSec;
     drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, timeSec);
     drawObstaclesAndHazards(ctx, level, minY, maxY, hazardTime);
-    particles.draw(ctx);
+    particles.draw(ctx, minX, maxX, minY, maxY);
 
     const activeCanoe =
       state === State.MAIN_MENU || state === State.LEVEL_SELECT || state === State.HOW_TO_PLAY
