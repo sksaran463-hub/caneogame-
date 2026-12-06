@@ -516,10 +516,11 @@ export class UIController {
     if (player.timingStrokes) {
       const total =
         player.timingStrokes.perfect + player.timingStrokes.good + player.timingStrokes.poor;
-      const accStr =
+      const baseAcc =
         total > 0
           ? `${Math.round(((player.timingStrokes.perfect + player.timingStrokes.good * 0.65) / total) * 100)}%`
           : '—';
+      const accStr = player.timingStreak >= 2 ? `${baseAcc} · x${player.timingStreak}` : baseAcc;
       if (this._cache.accuracy !== accStr) {
         this._cache.accuracy = accStr;
         this.elHudTimingAccuracy.textContent = accStr;

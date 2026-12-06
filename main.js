@@ -544,8 +544,13 @@ function bootstrap() {
     elapsedSec += dt;
     updateDynamicHazards(level, elapsedSec, dt);
 
-    updatePlayerControls(player, input, dt, sound, particles, () => {
-      ui.showCallout('Power Paddle!', 0.9, 'boost');
+    updatePlayerControls(player, input, dt, sound, particles, {
+      onPowerBoost: () => {
+        ui.showCallout('Power Paddle!', 0.9, 'boost');
+      },
+      onStreak: (streak, bonus) => {
+        ui.showCallout(`Timing Streak x${streak} (+${bonus} pts)!`, 1.1, 'boost');
+      },
     });
 
     stepPhysics(player, level, dt, sound, particles, {

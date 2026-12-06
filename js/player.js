@@ -90,6 +90,7 @@ export function createPlayer(startSample) {
     timingFeedbackTimer: 0,
     timingFeedbackSeq: 0,
     timingStreak: 0,
+    bestStreak: 0,
     timingStrokes: { perfect: 0, good: 0, poor: 0 },
     strokeBonusTimer: 0,
     strokeAccelMult: 1,
@@ -119,7 +120,10 @@ export function createPlayer(startSample) {
   };
 }
 
-export function updatePlayerControls(player, input, dt, sound, particles, onPowerBoost) {
+export function updatePlayerControls(player, input, dt, sound, particles, callbacks = {}) {
+  const onPowerBoost = typeof callbacks === 'function' ? callbacks : callbacks.onPowerBoost;
+  const onStreak = typeof callbacks === 'function' ? null : callbacks.onStreak;
+  const onPowerReady = typeof callbacks === 'function' ? null : callbacks.onPowerReady;
   if (player.finished || player.capsized) {
     player.animState = AnimState.IDLE;
     return;
@@ -212,17 +216,22 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
     player.strokeAnimTimer = 0.24;
 
     if (zone === 'perfect') {
-      player.timingFeedback = 'PERFECT!';
       player.timingStreak += 1;
+      player.bestStreak = Math.max(player.bestStreak || 0, player.timingStreak);
+      player.timingFeedback = player.timingStreak >= 3 ? `PERFECT! x${player.timingStreak}` : 'PERFECT!';
       player.timingStrokes.perfect += 1;
       player.vx += fwdX * TIMING_CONFIG.perfectImpulse;
       player.vy += fwdY * TIMING_CONFIG.perfectImpulse;
       player.strokeAccelMult = TIMING_CONFIG.perfectAccelMult;
       player.strokeBonusTimer = TIMING_CONFIG.perfectDuration;
-      player.score += TIMING_CONFIG.perfectScore;
+      const streakBonus = player.timingStreak >= 3 ? Math.min(50, (player.timingStreak - 2) * 10) : 0;
+      player.score += TIMING_CONFIG.perfectScore + streakBonus;
       player.stretch = Math.max(player.stretch, 1.08);
       player.strokeCooldown = 0.24;
       if (sound) sound.playPaddle('perfect');
+      if (onStreak && (player.timingStreak === 3 || player.timingStreak === 5 || (player.timingStreak >= 10 && player.timingStreak % 5 === 0))) {
+        onStreak(player.timingStreak, streakBonus);
+      }
       if (particles) {
         particles.emitSplash(player.x - fwdX * 16, player.y - fwdY * 16, 7, '#34d399');
         if (particles.emitSpark) particles.emitSpark(player.x - fwdX * 16, player.y - fwdY * 16, 6, '#fde68a');
@@ -231,6 +240,7 @@ export function updatePlayerControls(player, input, dt, sound, particles, onPowe
     } else if (zone === 'good') {
       player.timingFeedback = 'GOOD!';
       player.timingStreak += 1;
+      player.bestStreak = Math.max(player.bestStreak || 0, player.timingStreak);
       player.timingStrokes.good += 1;
       player.vx += fwdX * TIMING_CONFIG.goodImpulse;
       player.vy += fwdY * TIMING_CONFIG.goodImpulse;
