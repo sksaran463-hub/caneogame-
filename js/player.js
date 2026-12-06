@@ -206,6 +206,31 @@ export function updatePlayerControls(player, input, dt, sound, particles, callba
     }
   }
 
+  if (particles && (player.speed > 275 || isBoosting)) {
+    player.bowSprayTimer = (player.bowSprayTimer || 0) - dt;
+    if (player.bowSprayTimer <= 0) {
+      player.bowSprayTimer = isBoosting ? 0.05 : 0.09;
+      const rightX = -fwdY;
+      const rightY = fwdX;
+      const bowX = player.x + fwdX * 25;
+      const bowY = player.y + fwdY * 25;
+      particles.emitWake(
+        bowX + rightX * 5,
+        bowY + rightY * 5,
+        rightX * 36 - fwdX * 28,
+        rightY * 36 - fwdY * 28,
+        'rgba(224, 247, 255, 0.72)'
+      );
+      particles.emitWake(
+        bowX - rightX * 5,
+        bowY - rightY * 5,
+        -rightX * 36 - fwdX * 28,
+        -rightY * 36 - fwdY * 28,
+        'rgba(224, 247, 255, 0.72)'
+      );
+    }
+  }
+
   // Reflect boost availability/cooldown cleanly on HUD power meter
   player.power =
     player.boostCooldown > 0
