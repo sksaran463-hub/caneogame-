@@ -156,6 +156,8 @@ export class UIController {
 
   syncSound(muted) {
     this.btnMenuSound.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+    this.btnMenuSound.setAttribute('aria-pressed', String(!muted));
+    this.btnHudMute.setAttribute('aria-pressed', String(!muted));
     this.iconSoundOn.classList.toggle('is-hidden', muted);
     this.iconSoundOff.classList.toggle('is-hidden', !muted);
   }
@@ -273,6 +275,7 @@ export class UIController {
 
   showPause() {
     this.elPauseModal.classList.remove('is-hidden');
+    if (this.btnResume) this.btnResume.focus({ preventScroll: true });
   }
 
   hidePause() {
@@ -385,6 +388,9 @@ export class UIController {
     const showNext = won && level.id === 0 && isLevelUnlocked(1);
     this.btnOutcomeNext.classList.toggle('is-hidden', !showNext);
     this.btnOutcomeRetry.textContent = won ? 'Play Again' : incomplete ? 'Restart Level' : 'Try Again';
+
+    const focusTarget = showContinue ? this.btnOutcomeContinue : this.btnOutcomeRetry;
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
   }
 
   showCallout(text, duration = 1.2, tone = '') {
