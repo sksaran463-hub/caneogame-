@@ -133,6 +133,11 @@ export class SoundManager {
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.master);
+    src.onended = () => {
+      src.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    };
     src.start(now, Math.random() * 0.6, duration + 0.03);
   }
 
@@ -151,6 +156,10 @@ export class SoundManager {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(this.master);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }

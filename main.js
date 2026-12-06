@@ -4,7 +4,7 @@
  */
 
 import { SoundManager } from './assets/sound.js';
-import { buildLevel, saveLevelRecord, unlockLevel2 } from './js/levels.js';
+import { LEVELS, buildLevel, isLevelUnlocked, saveLevelRecord, unlockLevel2 } from './js/levels.js';
 import { drawObstaclesAndHazards, updateDynamicHazards } from './js/obstacles.js';
 import { createParticlePool, stepPhysics } from './js/physics.js';
 import { createPlayer, drawPlayerCanoe, updatePlayerControls } from './js/player.js';
@@ -97,6 +97,7 @@ function createInputController(onFirstGesture) {
     if (!el) return;
     const onDown = (e) => {
       e.preventDefault();
+      notifyGesture();
       if (!touchDown[act] && (act === 'paddle' || act === 'power')) {
         justPressed[act] = true;
       }
@@ -238,7 +239,10 @@ function bootstrap() {
   window.addEventListener('resize', resizeCanvas);
 
   const startLevel = (levelIdx) => {
+    if (!Number.isInteger(levelIdx) || levelIdx < 0 || levelIdx >= LEVELS.length) return;
+    if (levelIdx > 0 && !isLevelUnlocked(levelIdx)) return;
     sound.unlock();
+    sound.setAmbient(0);
     sound.playClick();
     currentLevelIndex = levelIdx;
     level = buildLevel(levelIdx);
@@ -281,6 +285,10 @@ function bootstrap() {
       sound.playClick();
       sound.setAmbient(0);
       input.clearAll();
+      particles.clear();
+      elapsedSec = 0;
+      lowHullWarned = false;
+      lowTimeWarned = false;
       if (currentLevelIndex !== 0) {
         currentLevelIndex = 0;
         level = buildLevel(0);
@@ -335,11 +343,15 @@ function bootstrap() {
       player.progress = s.progress;
       player.currentCondition = 'none';
       player.inWhirlpool = false;
+      player.whirlpoolFxTimer = 0;
+      player.hitFlash = 0;
       player.boostTimer = 0;
+      player.invulnTimer = Math.max(player.invulnTimer, 0.8);
       player.finished = false;
 
       particles.clear();
       input.clearAll();
+      sound.setAmbient(0.25 + (player.speed / 440) * 0.75);
       camera.x = player.x;
       camera.y = player.y;
       camera.lookX = 0;
@@ -363,12 +375,21 @@ function bootstrap() {
     input.clearAll();
     sound.playOutcome(won, false);
 
+    const finalTime =
+      !won && level.timeLimitSec > 0 && elapsedSec >= level.timeLimitSec
+        ? level.timeLimitSec
+        : elapsedSec;
+    let isNewBestTime = false;
+    let isNewBestScore = false;
+
     if (won) {
       player.finished = true;
       player.progress = 1;
       const bonus = Math.round(player.hull * 5);
       player.score += 500 + bonus;
-      saveLevelRecord(level.id, elapsedSec, player.score);
+      const record = saveLevelRecord(level.id, finalTime, player.score);
+      isNewBestTime = record.isNewBestTime;
+      isNewBestScore = record.isNewBestScore;
       if (level.id === 0) {
         unlockLevel2();
       }
@@ -376,21 +397,24 @@ function bootstrap() {
       particles.emitSplash(player.x, player.y, 14, '#34d399');
       if (particles.emitSpark) particles.emitSpark(player.x, player.y, 14, '#fef08a');
       if (particles.emitRipple) particles.emitRipple(player.x, player.y, 'rgba(251, 191, 36, 0.9)', 14, 0.65);
-      ui.updateHud({ level, player, elapsedSec, dt: 0 });
       state = State.WIN;
     } else {
       state = State.LOSE;
     }
 
+    ui.updateHud({ level, player, elapsedSec: finalTime, dt: 0 });
     ui.showOutcome({
       won,
       incomplete: false,
       canContinue: false,
       finishReached: won,
       level,
-      elapsedSec,
+      elapsedSec: finalTime,
       score: player.score,
+      hull: player.hull,
       checkpointsCleared: player.checkpointsCleared,
+      isNewBestTime,
+      isNewBestScore,
       reason,
     });
   };
@@ -419,12 +443,23 @@ function bootstrap() {
       level,
       elapsedSec,
       score: player.score,
+      hull: player.hull,
       checkpointsCleared: player.checkpointsCleared,
       reason,
     });
   };
 
   const update = (dt) => {
+    if (state === State.PAUSED) {
+      if (input.justPressed.pause) {
+        sound.playClick();
+        input.clearAll();
+        state = State.PLAYING;
+        ui.hidePause();
+      }
+      return;
+    }
+
     timeSec += dt;
 
     // Animated 2D river & small 2D canoe illustration on menu screens
@@ -451,16 +486,6 @@ function bootstrap() {
       particles.update(dt);
       camera.x += (s.x - camera.x) * (1 - Math.exp(-3 * dt));
       camera.y += (s.y - camera.y) * (1 - Math.exp(-3 * dt));
-      return;
-    }
-
-    if (state === State.PAUSED) {
-      if (input.justPressed.pause) {
-        sound.playClick();
-        input.clearAll();
-        state = State.PLAYING;
-        ui.hidePause();
-      }
       return;
     }
 

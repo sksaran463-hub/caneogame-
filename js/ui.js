@@ -82,6 +82,7 @@ export class UIController {
 
     // Outcome modal elements
     this.elOutcomeKicker = document.getElementById('outcome-kicker');
+    this.elOutcomeBestBadge = document.getElementById('outcome-best-badge');
     this.elOutcomeTitle = document.getElementById('outcome-title');
     this.elOutcomeDesc = document.getElementById('outcome-desc');
     this.elOutcomeObjectives = document.getElementById('outcome-objectives');
@@ -89,7 +90,9 @@ export class UIController {
     this.elOutcomeObjGates = document.getElementById('outcome-obj-gates');
     this.elOutcomeScore = document.getElementById('outcome-score');
     this.elOutcomeTime = document.getElementById('outcome-time');
+    this.elOutcomeHull = document.getElementById('outcome-hull');
     this.elOutcomeBest = document.getElementById('outcome-best');
+    this.elOutcomeBestScore = document.getElementById('outcome-best-score');
     this.btnOutcomeContinue = document.getElementById('btn-outcome-continue');
     this.btnOutcomeRetry = document.getElementById('btn-outcome-retry');
     this.btnOutcomeNext = document.getElementById('btn-outcome-next');
@@ -158,6 +161,7 @@ export class UIController {
     this.elLevel2Card.classList.toggle('is-locked', !l2Unlocked);
     this.btnStartLevel2.disabled = !l2Unlocked;
     this.btnStartLevel2.textContent = l2Unlocked ? 'Play Level 2' : 'Locked';
+    this.elLevel2Status.classList.toggle('is-unlocked', l2Unlocked);
     this.elLevel2Status.textContent = l2Unlocked
       ? 'Unlocked · Ready to Race'
       : 'Locked · Complete Level 1 to Unlock';
@@ -267,12 +271,25 @@ export class UIController {
     level,
     elapsedSec,
     score,
-    checkpointsCleared,
-    reason,
+    hull = 100,
+    checkpointsCleared = 0,
+    isNewBestTime = false,
+    isNewBestScore = false,
+    reason = '',
   }) {
     this.elPauseModal.classList.add('is-hidden');
     this.elOutcomeModal.classList.remove('is-hidden');
     this.elOutcomeKicker.classList.toggle('is-warn', Boolean(incomplete));
+    this.elOutcomeKicker.classList.toggle('is-lose', !won && !incomplete);
+
+    if (this.elOutcomeBestBadge) {
+      const showNewBest = Boolean(won && (isNewBestTime || isNewBestScore));
+      this.elOutcomeBestBadge.classList.toggle('is-hidden', !showNewBest);
+      if (showNewBest) {
+        this.elOutcomeBestBadge.textContent =
+          isNewBestTime && isNewBestScore ? 'New Best Time & Score!' : isNewBestTime ? 'New Best Time!' : 'New Best Score!';
+      }
+    }
 
     if (won) {
       this.elOutcomeKicker.textContent = `${level.code} · Victory`;
@@ -313,8 +330,21 @@ export class UIController {
 
     this.elOutcomeScore.textContent = String(Math.round(score));
     this.elOutcomeTime.textContent = formatTime(elapsedSec);
-    const best = getBestTime(level.id);
-    this.elOutcomeBest.textContent = best !== null ? formatTime(best) : '—';
+
+    const hullInt = Math.max(0, Math.round(hull));
+    if (this.elOutcomeHull) {
+      this.elOutcomeHull.textContent = `${hullInt}%`;
+      this.elOutcomeHull.classList.toggle('is-good', hullInt > 60);
+      this.elOutcomeHull.classList.toggle('is-warn', hullInt <= 60 && hullInt > 30);
+      this.elOutcomeHull.classList.toggle('is-critical', hullInt <= 30);
+    }
+
+    const bestTime = getBestTime(level.id);
+    this.elOutcomeBest.textContent = bestTime !== null ? formatTime(bestTime) : '—';
+    if (this.elOutcomeBestScore) {
+      const bestScore = getBestScore(level.id);
+      this.elOutcomeBestScore.textContent = bestScore !== null ? `${bestScore} pts` : '—';
+    }
 
     const showContinue = Boolean(incomplete && canContinue);
     if (this.btnOutcomeContinue) {

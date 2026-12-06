@@ -135,6 +135,8 @@ export const LEVELS = [
 ];
 
 let memoryLevel2Unlocked = false;
+const memoryBestTimes = new Map();
+const memoryBestScores = new Map();
 
 export function isLevelUnlocked(levelId) {
   if (levelId === 0) return true;
@@ -149,7 +151,9 @@ export function isLevelUnlocked(levelId) {
 export function unlockLevel2() {
   memoryLevel2Unlocked = true;
   try {
-    localStorage.setItem(LEVEL2_UNLOCK_KEY, '1');
+    if (localStorage.getItem(LEVEL2_UNLOCK_KEY) !== '1') {
+      localStorage.setItem(LEVEL2_UNLOCK_KEY, '1');
+    }
   } catch {
     // Ignore storage failures
   }
@@ -158,38 +162,52 @@ export function unlockLevel2() {
 export function getBestTime(levelId) {
   try {
     const val = parseFloat(localStorage.getItem(`${BEST_TIME_PREFIX}${levelId}`) || '');
-    return Number.isFinite(val) ? val : null;
+    if (Number.isFinite(val)) return val;
   } catch {
-    return null;
+    // Ignore storage failures
   }
+  return memoryBestTimes.has(levelId) ? memoryBestTimes.get(levelId) : null;
 }
 
 export function getBestScore(levelId) {
   try {
     const val = parseInt(localStorage.getItem(`${BEST_SCORE_PREFIX}${levelId}`) || '', 10);
-    return Number.isFinite(val) ? val : null;
+    if (Number.isFinite(val)) return val;
   } catch {
-    return null;
+    // Ignore storage failures
   }
+  return memoryBestScores.has(levelId) ? memoryBestScores.get(levelId) : null;
 }
 
 export function saveLevelRecord(levelId, timeSec, score) {
+  const roundedScore = Math.round(score);
+  const roundedTime = Number(timeSec.toFixed(2));
   const prevTime = getBestTime(levelId);
-  if (prevTime === null || timeSec < prevTime) {
+  const isNewBestTime = prevTime === null || roundedTime < prevTime;
+  if (isNewBestTime) {
+    memoryBestTimes.set(levelId, roundedTime);
     try {
-      localStorage.setItem(`${BEST_TIME_PREFIX}${levelId}`, timeSec.toFixed(2));
+      localStorage.setItem(`${BEST_TIME_PREFIX}${levelId}`, roundedTime.toFixed(2));
     } catch {
       // Ignore
     }
   }
   const prevScore = getBestScore(levelId);
-  if (prevScore === null || score > prevScore) {
+  const isNewBestScore = prevScore === null || roundedScore > prevScore;
+  if (isNewBestScore) {
+    memoryBestScores.set(levelId, roundedScore);
     try {
-      localStorage.setItem(`${BEST_SCORE_PREFIX}${levelId}`, String(Math.round(score)));
+      localStorage.setItem(`${BEST_SCORE_PREFIX}${levelId}`, String(roundedScore));
     } catch {
       // Ignore
     }
   }
+  return {
+    bestTime: getBestTime(levelId),
+    bestScore: getBestScore(levelId),
+    isNewBestTime,
+    isNewBestScore,
+  };
 }
 
 export function buildLevel(levelIndex) {

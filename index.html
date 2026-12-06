@@ -266,7 +266,10 @@
       <!-- WIN / LOSE OUTCOME MODAL -->
       <div id="modal-outcome" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="outcome-title">
         <div class="modal-box">
-          <div id="outcome-kicker" class="outcome-kicker">LEVEL 1 · Victory</div>
+          <div class="outcome-top-row">
+            <div id="outcome-kicker" class="outcome-kicker">LEVEL 1 · Victory</div>
+            <span id="outcome-best-badge" class="outcome-badge is-hidden">New Record!</span>
+          </div>
           <h2 id="outcome-title" class="panel-title">Finish Line Reached!</h2>
           <p id="outcome-desc" class="panel-subtitle"></p>
 
@@ -277,7 +280,7 @@
 
           <div class="outcome-stats">
             <div class="outcome-stat">
-              <span class="hud-label">Score</span>
+              <span class="hud-label">Final Score</span>
               <span id="outcome-score" class="outcome-val tabular-nums">0</span>
             </div>
             <div class="outcome-stat">
@@ -285,8 +288,19 @@
               <span id="outcome-time" class="outcome-val tabular-nums">00:00.0</span>
             </div>
             <div class="outcome-stat">
+              <span class="hud-label">Hull</span>
+              <span id="outcome-hull" class="outcome-val tabular-nums">100%</span>
+            </div>
+          </div>
+
+          <div class="outcome-records">
+            <div class="outcome-record-item">
               <span class="hud-label">Best Time</span>
-              <span id="outcome-best" class="outcome-val tabular-nums">—</span>
+              <span id="outcome-best" class="outcome-record-val tabular-nums">—</span>
+            </div>
+            <div class="outcome-record-item">
+              <span class="hud-label">Best Score</span>
+              <span id="outcome-best-score" class="outcome-record-val tabular-nums">—</span>
             </div>
           </div>
 
