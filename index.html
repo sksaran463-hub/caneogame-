@@ -113,7 +113,9 @@
                 <li><kbd>A</kbd> / <kbd>LEFT</kbd> <span>Turn left</span></li>
                 <li><kbd>D</kbd> / <kbd>RIGHT</kbd> <span>Turn right</span></li>
                 <li><kbd>SPACE</kbd> <span>Power paddle</span></li>
-                <li><kbd>ESC</kbd> <span>Pause</span></li>
+                <li><kbd>ESC</kbd> <span>Pause / Resume</span></li>
+                <li><kbd>R</kbd> <span>Quick restart</span></li>
+                <li><kbd>M</kbd> <span>Toggle sound</span></li>
               </ul>
             </div>
 
@@ -213,7 +215,7 @@
                 </div>
               </div>
               <div class="hud-actions">
-                <button id="btn-hud-mute" type="button" class="hud-icon-btn" aria-label="Toggle Sound">
+                <button id="btn-hud-mute" type="button" class="hud-icon-btn" aria-label="Toggle Sound (M)" title="Toggle Sound (M)">
                   <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -224,7 +226,7 @@
                     <line x1="17" y1="9" x2="23" y2="15"></line>
                   </svg>
                 </button>
-                <button id="btn-hud-pause" type="button" class="hud-icon-btn" aria-label="Pause Game">
+                <button id="btn-hud-pause" type="button" class="hud-icon-btn" aria-label="Pause Game (Esc)" title="Pause Game (Esc)">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="6" y="4" width="4" height="16" rx="1"></rect>
                     <rect x="14" y="4" width="4" height="16" rx="1"></rect>
@@ -256,8 +258,8 @@
           <h2 id="pause-heading" class="panel-title">Game Paused</h2>
           <p class="panel-subtitle">Take a breather before returning to the current.</p>
           <div class="modal-actions">
-            <button id="btn-pause-resume" type="button" class="btn btn-primary">Resume</button>
-            <button id="btn-pause-restart" type="button" class="btn btn-secondary">Restart Level</button>
+            <button id="btn-pause-resume" type="button" class="btn btn-primary" title="Resume (Esc)">Resume</button>
+            <button id="btn-pause-restart" type="button" class="btn btn-secondary" title="Restart Level (R)">Restart Level</button>
             <button id="btn-pause-menu" type="button" class="btn btn-ghost">Main Menu</button>
           </div>
         </div>
