@@ -16,18 +16,19 @@ A pure 2D top-down HTML5 Canvas whitewater canoe racing game built with HTML5, C
 - **Vanilla JavaScript (ES Modules)** (`main.js`, `js/*.js`, `assets/sound.js`)
 - **HTML5 Canvas 2D Context** for all river, obstacle, hazard, particle, and canoe rendering
 - **Web Audio API** procedural sound synthesizer (`assets/sound.js`)
-- **Browser `localStorage`** for sound mute preference, Level 2 unlock state, best times, and best scores
+- **Browser `localStorage`** for sound mute preference, Level 2 unlock state, best times, best scores, and best stroke accuracy
 - **Vite** (`vite.config.ts`) for local development serving and production bundling
 
 ## Features
 
 - Top-down 2D cedar canoe physics with speed-dependent steering, longitudinal/lateral water drag, keel carving, hull rocking, and wake trails
-- Continuous **Paddle Timing Meter** (`PERFECT!` `+60 pts`, `GOOD!` `+25 pts`, `MISS!` `+0 pts`) plus **Power Paddle** boost bursts on cooldown
+- Continuous **Paddle Timing Meter** (`PERFECT!` `+60 pts` with streak multipliers, `GOOD!` `+25 pts`, `MISS!` `+0 pts`) plus **Power Paddle** boost bursts on cooldown
 - Directional **Current Zones** (downstream boost, cross-current, and counter-current) with animated water chevrons and HUD feedback
 - Rotation-aware multi-point capsule collision detection for boulders, drifting logs, and bend-aware riverbanks
-- Pooled particle engine (320 pre-allocated splash, droplet, ring, wake, and spark particles)
-- Procedural Web Audio synthesizer for river ambiance, paddle timing tiers, Power Paddle bursts, rock/log/bank collisions, whirlpool entry/exit, current zones, checkpoints, low-hull/low-time warnings, and win/incomplete/loss stingers
-- Full game lifecycle: Main Menu, Level Selection, How to Play, Gameplay HUD, Pause (`ESC`), Victory, Incomplete Objective (with **Continue** option when time and hull permit), Failure (Capsize or Timeout), and Restart
+- Pooled particle engine (320 pre-allocated splash, droplet, ring, wake, and spark particles) plus high-speed bow spray and boost speed streaks
+- Shoreline **500 m distance markers**, Level 2 next-checkpoint directional indicator arrow, and impact/low-hull danger vignette
+- Procedural Web Audio synthesizer for river ambiance, paddle timing tiers, Power Paddle bursts & ready chimes, streak milestones, collisions, whirlpools, current zones, checkpoints, low-hull/low-time warnings, and win/incomplete/loss stingers
+- Full game lifecycle: Main Menu, Level Selection, How to Play, Gameplay HUD, Pause (`ESC` or automatic pause on tab blur), Victory, Incomplete Objective (with **Continue** option when time and hull permit), Failure (Capsize or Timeout), post-race stroke breakdown, and Quick Restart (`R`)
 
 ## Level Descriptions
 
@@ -44,6 +45,9 @@ A pure 2D top-down HTML5 Canvas whitewater canoe racing game built with HTML5, C
 - **`D`** or **`Arrow Right`**: Steer right
 - **`Space`**: Activate **Power Paddle** boost (when meter is `READY`)
 - **`Esc`**: Pause / Resume gameplay
+- **`R`**: Quick restart current level
+- **`M`**: Toggle sound mute
+- **`Enter`**: Quick start / resume / retry from menus and modals
 
 ### Touch Controls
 On touch / coarse-pointer devices, on-screen controls appear automatically in the bottom corners:
@@ -62,6 +66,12 @@ npm install
 npm run dev
 ```
 Starts the Vite dev server on `http://localhost:3000`.
+
+### How to Run Tests
+```bash
+npm test
+```
+Runs the Node unit test suite (`tests/game.test.mjs`).
 
 ### How to Lint / Type-Check
 ```bash
@@ -108,6 +118,8 @@ Relative asset paths (`./assets/...`) are configured via `base: './'` in `vite.c
 ├── package.json        # Workspace scripts & dependencies
 ├── tsconfig.json       # TypeScript/JS lint configuration
 ├── vite.config.ts      # Vite build & dev server configuration
+├── tests/
+│   └── game.test.mjs   # Unit tests for timing, river spline, level builder & records
 └── metadata.json       # App metadata
 ```
 
