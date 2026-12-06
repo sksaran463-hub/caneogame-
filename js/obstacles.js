@@ -341,3 +341,43 @@ function drawCheckpointBuoy(ctx, pt, cleared, timeSec) {
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
 }
+
+export function drawNextCheckpointGuide(ctx, player, level, timeSec) {
+  if (!level.checkpoints || level.checkpoints.length === 0) return;
+  let target = null;
+  let bestDistSq = Infinity;
+  for (let i = 0; i < level.checkpoints.length; i++) {
+    const cp = level.checkpoints[i];
+    if (cp.cleared) continue;
+    const dx = cp.cx - player.x;
+    const dy = cp.cy - player.y;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      target = cp;
+    }
+  }
+  if (!target || bestDistSq < 92 * 92) return;
+
+  const angle = Math.atan2(target.cy - player.y, target.cx - player.x);
+  const pulse = 44 + Math.sin(timeSec * 5.2) * 3;
+  const gx = player.x + Math.cos(angle) * pulse;
+  const gy = player.y + Math.sin(angle) * pulse;
+
+  ctx.save();
+  ctx.translate(gx, gy);
+  ctx.rotate(angle);
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = '#fbbf24';
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-5, -5.5);
+  ctx.lineTo(-2.5, 0);
+  ctx.lineTo(-5, 5.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}

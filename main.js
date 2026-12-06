@@ -5,7 +5,7 @@
 
 import { SoundManager } from './assets/sound.js';
 import { LEVELS, buildLevel, isLevelUnlocked, saveLevelRecord, unlockLevel2 } from './js/levels.js';
-import { drawObstaclesAndHazards, updateDynamicHazards } from './js/obstacles.js';
+import { drawNextCheckpointGuide, drawObstaclesAndHazards, updateDynamicHazards } from './js/obstacles.js';
 import { createParticlePool, stepPhysics } from './js/physics.js';
 import { createPlayer, drawPlayerCanoe, updatePlayerControls } from './js/player.js';
 import { drawRiverEnvironment, drawShorelineProps, getVisibleSampleRange } from './js/river.js';
@@ -656,6 +656,9 @@ function bootstrap() {
         ? menuCanoe
         : player;
     drawPlayerCanoe(ctx, activeCanoe, timeSec);
+    if (state === State.PLAYING) {
+      drawNextCheckpointGuide(ctx, player, level, timeSec);
+    }
 
     drawShorelineProps(ctx, level.bankProps, level.theme, minX, maxX, minY, maxY);
     ctx.restore();
