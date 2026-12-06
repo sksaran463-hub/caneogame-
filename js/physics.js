@@ -436,55 +436,41 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
       }
 
       if (deepestPen > 0) {
-        const vn = player.vx * hitNx + player.vy * hitNy;
-        if (vn < 0) {
-          const restitution = vn < -40 ? 0.22 : 0.02;
-          player.vx -= (1 + restitution) * vn * hitNx;
-          player.vy -= (1 + restitution) * vn * hitNy;
-
-          const tx = -hitNy;
-          const ty = hitNx;
-          const vt = player.vx * tx + player.vy * ty;
-          if (!rockResponded) {
-            if (vn < -35) {
-              // Mild tangential friction only on real impact, preserving smooth slide
-              player.vx -= vt * 0.08 * tx;
-              player.vy -= vt * 0.08 * ty;
-            }
-            const torqueCross = fwdX * hitNy - fwdY * hitNx;
-            if (hitP !== 0) {
-              const yawDir =
-                Math.abs(torqueCross) > 0.02
-                  ? torqueCross
-                  : (subLoc.sample.nx * tx + subLoc.sample.ny * ty >= 0 ? -1 : 1) * 0.12;
-              player.angularVel += hitP * yawDir * Math.min(2.6, Math.max(Math.abs(vn), 42) * 0.016);
-            }
-            if (Math.abs(vt) < 55) {
-              const glanceSign =
-                Math.abs(vt) > 4
-                  ? Math.sign(vt)
-                  : Math.abs(torqueCross) > 0.02
-                    ? -Math.sign(torqueCross)
-                    : subLoc.sample.nx * tx + subLoc.sample.ny * ty >= 0
-                      ? 1
-                      : -1;
-              const glanceImpulse = 48 - Math.abs(vt) * 0.5;
-              player.vx += tx * glanceSign * glanceImpulse;
-              player.vy += ty * glanceSign * glanceImpulse;
-            }
-            if (player.invulnTimer <= 0 && Math.abs(vn) > 42) {
-              const dmg = Math.round(Math.min(18, Math.max(6, Math.abs(vn) * 0.062)));
-              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 12, '#e0f2fe');
-              particles.emitRipple(player.x - hitNx * 8, player.y - hitNy * 8, 'rgba(248, 250, 252, 0.78)', 9, 0.38);
-              applyHullDamage(player, dmg, 0.6, 'rock', sound, particles, callbacks.onImpact);
-            } else if (Math.abs(vn) > 45) {
-              if (sound.playCollision) sound.playCollision('rock', 0.42);
-              else sound.playHit(0.42);
-              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
-            }
-            rockResponded = true;
-          }
-        }
+        rockResponded = resolveObstacleBounce(
+          player,
+          hitNx,
+          hitNy,
+          hitP,
+          fwdX,
+          fwdY,
+          subLoc.sample,
+          rockResponded,
+          {
+            kind: 'rock',
+            restitutionHigh: 0.22,
+            minGlanceSpeed: 55,
+            glanceBase: 48,
+            glanceFactor: 0.5,
+            yawScale: 0.016,
+            yawMax: 2.6,
+            yawMinSpeed: 42,
+            dmgThreshold: 42,
+            dmgMin: 6,
+            dmgMax: 18,
+            dmgFactor: 0.062,
+            shakeStrength: 0.6,
+            splashColor: '#e0f2fe',
+            rippleColor: 'rgba(248, 250, 252, 0.78)',
+            rippleRadius: 9,
+            rippleDuration: 0.38,
+            splashCount: 12,
+            minorSoundStrength: 0.42,
+            useSampleFallback: true,
+          },
+          sound,
+          particles,
+          callbacks.onImpact
+        );
       }
     }
 
@@ -538,41 +524,41 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
       }
 
       if (deepestPen > 0) {
-        const vn = player.vx * hitNx + player.vy * hitNy;
-        if (vn < 0) {
-          const restitution = vn < -40 ? 0.2 : 0.02;
-          player.vx -= (1 + restitution) * vn * hitNx;
-          player.vy -= (1 + restitution) * vn * hitNy;
-          if (!logResponded) {
-            const tx = -hitNy;
-            const ty = hitNx;
-            const vt = player.vx * tx + player.vy * ty;
-            if (vn < -35) {
-              player.vx -= vt * 0.08 * tx;
-              player.vy -= vt * 0.08 * ty;
-            }
-            const torqueCross = fwdX * hitNy - fwdY * hitNx;
-            if (hitP !== 0) {
-              player.angularVel += hitP * torqueCross * Math.min(2.2, Math.max(Math.abs(vn), 32) * 0.012);
-            }
-            if (Math.abs(vt) < 42) {
-              const glanceSign = Math.abs(vt) > 4 ? Math.sign(vt) : torqueCross !== 0 ? -Math.sign(torqueCross) : 1;
-              player.vx += tx * glanceSign * (36 - Math.abs(vt) * 0.4);
-              player.vy += ty * glanceSign * (36 - Math.abs(vt) * 0.4);
-            }
-            if (player.invulnTimer <= 0 && Math.abs(vn) > 40) {
-              const logDmg = Math.round(Math.min(13, Math.max(8, Math.abs(vn) * 0.048)));
-              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 10, '#fde68a');
-              particles.emitRipple(player.x - hitNx * 8, player.y - hitNy * 8, 'rgba(253, 230, 138, 0.75)', 9, 0.36);
-              applyHullDamage(player, logDmg, 0.45, 'log', sound, particles, callbacks.onImpact);
-            } else if (Math.abs(vn) > 45) {
-              if (sound.playCollision) sound.playCollision('log', 0.45);
-              else sound.playHit(0.45);
-              particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
-            }
-            logResponded = true;
-          }
-        }
+        logResponded = resolveObstacleBounce(
+          player,
+          hitNx,
+          hitNy,
+          hitP,
+          fwdX,
+          fwdY,
+          subLoc.sample,
+          logResponded,
+          {
+            kind: 'log',
+            restitutionHigh: 0.2,
+            minGlanceSpeed: 42,
+            glanceBase: 36,
+            glanceFactor: 0.4,
+            yawScale: 0.012,
+            yawMax: 2.2,
+            yawMinSpeed: 32,
+            dmgThreshold: 40,
+            dmgMin: 8,
+            dmgMax: 13,
+            dmgFactor: 0.048,
+            shakeStrength: 0.45,
+            splashColor: '#fde68a',
+            rippleColor: 'rgba(253, 230, 138, 0.75)',
+            rippleRadius: 9,
+            rippleDuration: 0.36,
+            splashCount: 10,
+            minorSoundStrength: 0.45,
+            useSampleFallback: false,
+          },
+          sound,
+          particles,
+          callbacks.onImpact
+        );
       }
     }
 
@@ -633,6 +619,83 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
   }
 
   player.speed = Math.hypot(player.vx, player.vy);
+}
+
+function resolveObstacleBounce(
+  player,
+  hitNx,
+  hitNy,
+  hitP,
+  fwdX,
+  fwdY,
+  sample,
+  alreadyResponded,
+  cfg,
+  sound,
+  particles,
+  onImpact
+) {
+  const vn = player.vx * hitNx + player.vy * hitNy;
+  if (vn >= 0) return alreadyResponded;
+
+  const restitution = vn < -40 ? cfg.restitutionHigh : 0.02;
+  player.vx -= (1 + restitution) * vn * hitNx;
+  player.vy -= (1 + restitution) * vn * hitNy;
+  if (alreadyResponded) return true;
+
+  const tx = -hitNy;
+  const ty = hitNx;
+  const vt = player.vx * tx + player.vy * ty;
+  if (vn < -35) {
+    player.vx -= vt * 0.08 * tx;
+    player.vy -= vt * 0.08 * ty;
+  }
+
+  const torqueCross = fwdX * hitNy - fwdY * hitNx;
+  if (hitP !== 0) {
+    const yawDir =
+      cfg.useSampleFallback && Math.abs(torqueCross) <= 0.02
+        ? (sample.nx * tx + sample.ny * ty >= 0 ? -1 : 1) * 0.12
+        : torqueCross;
+    player.angularVel += hitP * yawDir * Math.min(cfg.yawMax, Math.max(Math.abs(vn), cfg.yawMinSpeed) * cfg.yawScale);
+  }
+
+  if (Math.abs(vt) < cfg.minGlanceSpeed) {
+    let glanceSign;
+    if (Math.abs(vt) > 4) {
+      glanceSign = Math.sign(vt);
+    } else if (cfg.useSampleFallback) {
+      glanceSign =
+        Math.abs(torqueCross) > 0.02
+          ? -Math.sign(torqueCross)
+          : sample.nx * tx + sample.ny * ty >= 0
+            ? 1
+            : -1;
+    } else {
+      glanceSign = torqueCross !== 0 ? -Math.sign(torqueCross) : 1;
+    }
+    const glanceImpulse = cfg.glanceBase - Math.abs(vt) * cfg.glanceFactor;
+    player.vx += tx * glanceSign * glanceImpulse;
+    player.vy += ty * glanceSign * glanceImpulse;
+  }
+
+  if (player.invulnTimer <= 0 && Math.abs(vn) > cfg.dmgThreshold) {
+    const dmg = Math.round(Math.min(cfg.dmgMax, Math.max(cfg.dmgMin, Math.abs(vn) * cfg.dmgFactor)));
+    particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, cfg.splashCount, cfg.splashColor);
+    particles.emitRipple(
+      player.x - hitNx * 8,
+      player.y - hitNy * 8,
+      cfg.rippleColor,
+      cfg.rippleRadius,
+      cfg.rippleDuration
+    );
+    applyHullDamage(player, dmg, cfg.shakeStrength, cfg.kind, sound, particles, onImpact);
+  } else if (Math.abs(vn) > 45) {
+    if (sound.playCollision) sound.playCollision(cfg.kind, cfg.minorSoundStrength);
+    else sound.playHit(cfg.minorSoundStrength);
+    particles.emitSplash(player.x - hitNx * 10, player.y - hitNy * 10, 6, '#e0f2fe');
+  }
+  return true;
 }
 
 function applyHullDamage(player, dmg, shakeStrength, kind, sound, particles, onImpact) {
