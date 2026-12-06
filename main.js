@@ -207,6 +207,8 @@ function bootstrap() {
 
   let timeSec = 0;
   let elapsedSec = 0;
+  let lowHullWarned = false;
+  let lowTimeWarned = false;
   let lastFrameMs = performance.now();
 
   const resizeCanvas = () => {
@@ -235,6 +237,8 @@ function bootstrap() {
     particles.clear();
     input.clearAll();
     elapsedSec = 0;
+    lowHullWarned = false;
+    lowTimeWarned = false;
     camera.x = player.x;
     camera.y = player.y;
     camera.lookX = 0;
@@ -465,25 +469,31 @@ function bootstrap() {
     updateDynamicHazards(level, elapsedSec, dt);
 
     updatePlayerControls(player, input, dt, sound, particles, () => {
-      ui.showCallout('Power Paddle!', 0.9);
+      ui.showCallout('Power Paddle!', 0.9, 'boost');
     });
 
     stepPhysics(player, level, dt, sound, particles, {
       onImpact: (dmg, shake) => {
         camera.shake = Math.min(1, camera.shake + shake);
-        if (dmg >= 10) ui.showCallout(`Hull Hit (-${dmg}%)`, 0.9);
+        if (player.hull > 0 && player.hull <= 30 && !lowHullWarned) {
+          lowHullWarned = true;
+          ui.showCallout(`Hull Critical (${Math.round(player.hull)}%)!`, 1.4, 'against');
+        } else if (dmg > 0) {
+          ui.showCallout(`Hull Hit (-${dmg}%)`, 0.9, 'against');
+        }
       },
       onCurrentChange: (condition) => {
         if (condition === 'boost') ui.showCallout('CURRENT BOOST', 1.0, 'boost');
         else if (condition === 'against') ui.showCallout('CURRENT AGAINST', 1.0, 'against');
         else if (condition === 'cross') ui.showCallout('CROSS CURRENT', 0.9, 'cross');
       },
-      onWhirlpoolEnter: () => ui.showCallout('WHIRLPOOL PULL!', 0.95, 'cross'),
+      onWhirlpoolEnter: () => ui.showCallout('WHIRLPOOL PULL!', 1.0, 'cross'),
       onCheckpoint: (count, total) => {
+        ui.pulseObjectives();
         if (count >= total) {
-          ui.showCallout(`All ${count}/${total} Checkpoints Cleared — Reach Finish!`, 1.7, 'boost');
+          ui.showCallout(`All ${count}/${total} Checkpoints Cleared — Reach Finish!`, 1.7, 'checkpoint');
         } else {
-          ui.showCallout(`Checkpoint ${count}/${total} (+150)`, 1.15);
+          ui.showCallout(`Checkpoint ${count}/${total} (+150 · +30% Power)`, 1.2, 'checkpoint');
         }
       },
     });
@@ -505,9 +515,16 @@ function bootstrap() {
       return;
     }
 
-    if (level.timeLimitSec > 0 && elapsedSec >= level.timeLimitSec) {
-      finishLevel(false, `Time ran out before completing ${level.name}.`);
-      return;
+    if (level.timeLimitSec > 0) {
+      const timeLeft = level.timeLimitSec - elapsedSec;
+      if (timeLeft <= 15 && timeLeft > 0 && !lowTimeWarned) {
+        lowTimeWarned = true;
+        ui.showCallout('15s Remaining — Sprint to Finish!', 1.5, 'against');
+      }
+      if (elapsedSec >= level.timeLimitSec) {
+        finishLevel(false, `Time ran out before completing ${level.name}.`);
+        return;
+      }
     }
 
     if (hasCrossedFinishLine(player, level)) {

@@ -293,7 +293,19 @@ export function stepPhysics(player, level, dt, sound, particles, callbacks) {
         cp._flashTimer = 0.85;
         player.checkpointsCleared += 1;
         player.score += 150;
-        player.power = Math.min(player.maxPower, player.power + 30);
+        if (player.boostCooldown > 0) {
+          player.boostCooldown = Math.max(
+            0,
+            player.boostCooldown - MOVEMENT_CONFIG.boostCooldown * 0.3
+          );
+        }
+        player.power =
+          player.boostCooldown > 0
+            ? Math.max(
+                0,
+                Math.min(100, (1 - player.boostCooldown / MOVEMENT_CONFIG.boostCooldown) * 100)
+              )
+            : player.maxPower;
         sound.playCheckpoint();
         particles.emitSplash(cp.cx, cp.cy, 15, '#34d399');
         particles.emitSplash(cp.cx, cp.cy, 6, '#fde68a');

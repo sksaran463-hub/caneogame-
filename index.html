@@ -148,78 +148,94 @@
 
       <!-- GAMEPLAY HUD -->
       <header id="hud-overlay" class="hud-overlay is-hidden" aria-live="polite">
-        <div class="hud-row">
-          <div class="hud-cluster">
-            <div class="hud-stat">
-              <span class="hud-label" id="hud-level">LEVEL 1 · RIVER TRAINING</span>
-              <span class="hud-value tabular-nums" id="hud-distance">0 / 1800 m</span>
+        <div class="hud-top-stack">
+          <div class="hud-row">
+            <div class="hud-cluster hud-cluster-main">
+              <div class="hud-stat hud-stat-course">
+                <span class="hud-label" id="hud-level">LEVEL 1 · RIVER TRAINING</span>
+                <span class="hud-value tabular-nums" id="hud-distance">0 / 1800 m · 0%</span>
+                <div class="hud-progress-track" aria-hidden="true">
+                  <div id="hud-progress-fill" class="hud-progress-fill"></div>
+                </div>
+              </div>
+              <div class="hud-sep" aria-hidden="true"></div>
+              <div class="hud-stat">
+                <span class="hud-label" id="hud-timer-label">Time</span>
+                <span class="hud-value tabular-nums" id="hud-timer">00:00.0</span>
+              </div>
+              <div class="hud-sep" aria-hidden="true"></div>
+              <div class="hud-stat">
+                <span class="hud-label">Score</span>
+                <span class="hud-value hud-value-score tabular-nums" id="hud-score">0</span>
+              </div>
+              <div class="hud-sep is-hidden" id="hud-obj-sep" aria-hidden="true"></div>
+              <div id="hud-objectives" class="hud-stat hud-objective is-hidden">
+                <span class="hud-label" id="hud-obj-label">Checkpoints</span>
+                <span class="hud-value tabular-nums" id="hud-obj-value">0/6</span>
+              </div>
             </div>
-            <div class="hud-sep" aria-hidden="true"></div>
-            <div class="hud-stat">
-              <span class="hud-label" id="hud-timer-label">Time</span>
-              <span class="hud-value tabular-nums" id="hud-timer">00:00.0</span>
-            </div>
-            <div class="hud-sep" aria-hidden="true"></div>
-            <div class="hud-stat">
-              <span class="hud-label">Score</span>
-              <span class="hud-value tabular-nums" id="hud-score">0</span>
-            </div>
-            <div class="hud-sep is-hidden" id="hud-obj-sep" aria-hidden="true"></div>
-            <div id="hud-objectives" class="hud-stat hud-objective is-hidden">
-              <span class="hud-label" id="hud-obj-label">Checkpoints</span>
-              <span class="hud-value tabular-nums" id="hud-obj-value">0/6</span>
+
+            <div class="hud-cluster hud-cluster-telemetry">
+              <div class="hud-stat">
+                <span class="hud-label">Speed</span>
+                <span class="hud-value tabular-nums" id="hud-speed">0 kt</span>
+              </div>
+              <div class="hud-sep" aria-hidden="true"></div>
+              <div class="hud-stat hud-stat-current">
+                <span class="hud-label">Current</span>
+                <span class="hud-value hud-current-val" id="hud-current-value">Steady</span>
+              </div>
+              <div class="hud-sep" aria-hidden="true"></div>
+              <div class="hud-meter hud-meter-hull">
+                <div class="hud-meter-top">
+                  <span class="hud-label">Hull</span>
+                  <span id="hud-hull-text" class="hud-meter-val tabular-nums">100%</span>
+                </div>
+                <div class="hud-track"><div id="hud-hull-fill" class="hud-fill hud-fill-hull"></div></div>
+              </div>
+              <div class="hud-meter hud-meter-power">
+                <div class="hud-meter-top">
+                  <span class="hud-label">Power</span>
+                  <span id="hud-power-text" class="hud-meter-val tabular-nums is-ready">READY</span>
+                </div>
+                <div class="hud-track"><div id="hud-power-fill" class="hud-fill hud-fill-power" title="Power Paddle readiness"></div></div>
+              </div>
+              <div class="hud-meter hud-meter-timing">
+                <div class="hud-meter-top">
+                  <span class="hud-label">Timing</span>
+                  <span id="hud-timing-accuracy" class="hud-meter-val tabular-nums">—</span>
+                </div>
+                <div class="hud-track hud-track-timing" aria-label="Paddle timing meter">
+                  <div id="hud-goodzone" class="hud-goodzone"></div>
+                  <div id="hud-sweetspot" class="hud-sweetspot"></div>
+                  <div id="hud-timing-cursor" class="hud-timing-cursor"></div>
+                  <div id="hud-timing-result" class="hud-timing-result is-hidden"></div>
+                </div>
+              </div>
+              <div class="hud-actions">
+                <button id="btn-hud-mute" type="button" class="hud-icon-btn" aria-label="Toggle Sound">
+                  <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  </svg>
+                  <svg id="icon-sound-off" class="is-hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                  </svg>
+                </button>
+                <button id="btn-hud-pause" type="button" class="hud-icon-btn" aria-label="Pause Game">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                    <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="hud-cluster">
-            <div class="hud-stat">
-              <span class="hud-label">Speed</span>
-              <span class="hud-value tabular-nums" id="hud-speed">0 kt</span>
-            </div>
-            <div class="hud-sep" aria-hidden="true"></div>
-            <div class="hud-meter">
-              <div class="hud-meter-top">
-                <span class="hud-label">Hull</span>
-                <span id="hud-hull-text" class="hud-meter-val tabular-nums">100%</span>
-              </div>
-              <div class="hud-track"><div id="hud-hull-fill" class="hud-fill hud-fill-hull"></div></div>
-            </div>
-            <div class="hud-meter hud-meter-timing">
-              <div class="hud-meter-top">
-                <span class="hud-label">Timing</span>
-                <span id="hud-timing-accuracy" class="hud-meter-val tabular-nums">—</span>
-              </div>
-              <div class="hud-track hud-track-timing" aria-label="Paddle timing meter">
-                <div id="hud-goodzone" class="hud-goodzone"></div>
-                <div id="hud-sweetspot" class="hud-sweetspot"></div>
-                <div id="hud-power-fill" class="hud-fill hud-fill-power" title="Power Paddle readiness"></div>
-                <div id="hud-timing-cursor" class="hud-timing-cursor"></div>
-                <div id="hud-timing-result" class="hud-timing-result is-hidden"></div>
-              </div>
-            </div>
-            <div class="hud-actions">
-              <button id="btn-hud-mute" type="button" class="hud-icon-btn" aria-label="Toggle Sound">
-                <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                </svg>
-                <svg id="icon-sound-off" class="is-hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                  <line x1="23" y1="9" x2="17" y2="15"></line>
-                  <line x1="17" y1="9" x2="23" y2="15"></line>
-                </svg>
-              </button>
-              <button id="btn-hud-pause" type="button" class="hud-icon-btn" aria-label="Pause Game">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-                  <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-                </svg>
-              </button>
-            </div>
-          </div>
+          <div id="hud-callout" class="hud-callout is-hidden"></div>
         </div>
-
-        <div id="hud-callout" class="hud-callout is-hidden"></div>
 
         <!-- Mobile / Touch Controls -->
         <div id="touch-controls" class="touch-controls">

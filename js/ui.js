@@ -53,13 +53,16 @@ export class UIController {
     this.elHudTimer = document.getElementById('hud-timer');
     this.elHudTimerLabel = document.getElementById('hud-timer-label');
     this.elHudDistance = document.getElementById('hud-distance');
+    this.elHudProgressFill = document.getElementById('hud-progress-fill');
     this.elHudObjSep = document.getElementById('hud-obj-sep');
     this.elHudObjectives = document.getElementById('hud-objectives');
     this.elHudObjLabel = document.getElementById('hud-obj-label');
     this.elHudObjValue = document.getElementById('hud-obj-value');
     this.elHudSpeed = document.getElementById('hud-speed');
+    this.elHudCurrentValue = document.getElementById('hud-current-value');
     this.elHudHullText = document.getElementById('hud-hull-text');
     this.elHudHullFill = document.getElementById('hud-hull-fill');
+    this.elHudPowerText = document.getElementById('hud-power-text');
     this.elHudPowerFill = document.getElementById('hud-power-fill');
     this.elHudGoodZone = document.getElementById('hud-goodzone');
     this.elHudSweetSpot = document.getElementById('hud-sweetspot');
@@ -200,12 +203,27 @@ export class UIController {
     this.elHud.classList.remove('is-hidden');
     this.elHudLevel.textContent = `${level.code} · ${level.name}`;
     this.elHudTimerLabel.textContent = level.timeLimitSec > 0 ? 'Time Left' : 'Time';
-    this.elHudTimer.classList.remove('is-warn');
+    this.elHudTimer.classList.remove('is-warn', 'is-critical');
     this.elHudHullFill.classList.remove('is-warn', 'is-critical');
+    if (this.elHudProgressFill) this.elHudProgressFill.style.width = '0%';
+    if (this.elHudCurrentValue) {
+      this.elHudCurrentValue.textContent = 'Steady';
+      this.elHudCurrentValue.classList.remove('is-boost', 'is-cross', 'is-against', 'is-whirlpool');
+    }
+    if (this.elHudPowerText) {
+      this.elHudPowerText.textContent = 'READY';
+      this.elHudPowerText.classList.add('is-ready');
+      this.elHudPowerText.classList.remove('is-boosting');
+    }
+    if (this.elHudPowerFill) {
+      this.elHudPowerFill.style.width = '100%';
+      this.elHudPowerFill.classList.add('is-ready');
+      this.elHudPowerFill.classList.remove('is-boosting');
+    }
     const hasCp = level.requiredCheckpoints > 0;
     if (this.elHudObjSep) this.elHudObjSep.classList.toggle('is-hidden', !hasCp);
     this.elHudObjectives.classList.toggle('is-hidden', !hasCp);
-    this.elHudObjectives.classList.remove('is-complete');
+    this.elHudObjectives.classList.remove('is-complete', 'is-pulse');
     if (hasCp) {
       if (this.elHudObjLabel) this.elHudObjLabel.textContent = 'Checkpoints';
       if (this.elHudObjValue) this.elHudObjValue.textContent = `0/${level.requiredCheckpoints}`;
@@ -213,12 +231,24 @@ export class UIController {
     if (this.elHudTimingResult) this.elHudTimingResult.classList.add('is-hidden');
     if (this.elHudTimingCursor) this.elHudTimingCursor.classList.remove('is-perfect', 'is-good', 'is-poor');
     if (this.elHudTimingAccuracy) this.elHudTimingAccuracy.textContent = '—';
+    this._objPulseTimer = 0;
     this._cache = {
       accuracy: '—',
       timingFeedbackVisible: false,
       timingSeq: 0,
+      waterState: 'none',
+      powerState: 'ready',
+      pwr: 100,
+      pct: -1,
     };
     this.clearCallout();
+  }
+
+  pulseObjectives() {
+    this._objPulseTimer = 0.45;
+    if (this.elHudObjectives) {
+      this.elHudObjectives.classList.add('is-pulse');
+    }
   }
 
   showPause() {
@@ -304,7 +334,7 @@ export class UIController {
 
   showCallout(text, duration = 1.2, tone = '') {
     this.elHudCallout.textContent = text;
-    this.elHudCallout.classList.remove('is-hidden', 'is-boost', 'is-against', 'is-cross');
+    this.elHudCallout.classList.remove('is-hidden', 'is-boost', 'is-against', 'is-cross', 'is-checkpoint');
     if (tone) this.elHudCallout.classList.add(`is-${tone}`);
     this.elHudCallout.dataset.tone = tone;
     this._calloutTimer = duration;
@@ -313,7 +343,7 @@ export class UIController {
   clearCallout() {
     this._calloutTimer = 0;
     this.elHudCallout.classList.add('is-hidden');
-    this.elHudCallout.classList.remove('is-boost', 'is-against', 'is-cross');
+    this.elHudCallout.classList.remove('is-boost', 'is-against', 'is-cross', 'is-checkpoint');
     this.elHudCallout.dataset.tone = '';
   }
 
@@ -322,6 +352,13 @@ export class UIController {
       this._calloutTimer -= dt;
       if (this._calloutTimer <= 0) {
         this.elHudCallout.classList.add('is-hidden');
+      }
+    }
+
+    if (this._objPulseTimer > 0) {
+      this._objPulseTimer -= dt;
+      if (this._objPulseTimer <= 0 && this.elHudObjectives) {
+        this.elHudObjectives.classList.remove('is-pulse');
       }
     }
 
@@ -336,14 +373,21 @@ export class UIController {
     if (this._cache.time !== timeStr) {
       this._cache.time = timeStr;
       this.elHudTimer.textContent = timeStr;
-      this.elHudTimer.classList.toggle('is-warn', level.timeLimitSec > 0 && displayTime <= 15);
+      this.elHudTimer.classList.toggle('is-warn', level.timeLimitSec > 0 && displayTime <= 15 && displayTime > 7);
+      this.elHudTimer.classList.toggle('is-critical', level.timeLimitSec > 0 && displayTime <= 7);
     }
 
-    const dist = Math.round(Math.max(0, Math.min(1, player.progress)) * level.distanceMeters);
-    const distStr = `${dist} / ${level.distanceMeters} m`;
+    const clampedProg = Math.max(0, Math.min(1, player.progress));
+    const dist = Math.round(clampedProg * level.distanceMeters);
+    const pct = Math.round(clampedProg * 100);
+    const distStr = `${dist} / ${level.distanceMeters} m · ${pct}%`;
     if (this._cache.dist !== distStr) {
       this._cache.dist = distStr;
       this.elHudDistance.textContent = distStr;
+    }
+    if (this.elHudProgressFill && this._cache.pct !== pct) {
+      this._cache.pct = pct;
+      this.elHudProgressFill.style.width = `${pct}%`;
     }
 
     if (level.requiredCheckpoints > 0) {
@@ -351,7 +395,7 @@ export class UIController {
       const cleared = player.checkpointsCleared;
       const done = cleared >= req;
       const objStr = done ? `${cleared}/${req} ✓` : `${cleared}/${req}`;
-      const labelStr = done ? 'Finish!' : 'Checkpoints';
+      const labelStr = done ? 'Reach Finish!' : 'Checkpoints';
       if (this._cache.obj !== objStr) {
         this._cache.obj = objStr;
         if (this.elHudObjValue) this.elHudObjValue.textContent = objStr;
@@ -368,6 +412,27 @@ export class UIController {
       this.elHudSpeed.textContent = speedStr;
     }
 
+    const waterState = player.inWhirlpool ? 'whirlpool' : player.currentCondition || 'none';
+    if (this.elHudCurrentValue && this._cache.waterState !== waterState) {
+      this._cache.waterState = waterState;
+      this.elHudCurrentValue.classList.remove('is-boost', 'is-cross', 'is-against', 'is-whirlpool');
+      if (waterState === 'whirlpool') {
+        this.elHudCurrentValue.textContent = 'Whirlpool!';
+        this.elHudCurrentValue.classList.add('is-whirlpool');
+      } else if (waterState === 'boost') {
+        this.elHudCurrentValue.textContent = 'Boost ↑';
+        this.elHudCurrentValue.classList.add('is-boost');
+      } else if (waterState === 'cross') {
+        this.elHudCurrentValue.textContent = 'Cross ↔';
+        this.elHudCurrentValue.classList.add('is-cross');
+      } else if (waterState === 'against') {
+        this.elHudCurrentValue.textContent = 'Against ↓';
+        this.elHudCurrentValue.classList.add('is-against');
+      } else {
+        this.elHudCurrentValue.textContent = 'Steady';
+      }
+    }
+
     const hullInt = Math.round(player.hull);
     const hullText = `${hullInt}%`;
     if (this._cache.hull !== hullText) {
@@ -379,12 +444,27 @@ export class UIController {
     }
 
     const pwrInt = Math.round(player.power);
-    if (this._cache.pwr !== pwrInt) {
+    const isBoosting = player.boostTimer > 0;
+    const powerState = isBoosting ? 'boosting' : pwrInt >= 100 ? 'ready' : 'charging';
+    if (this._cache.pwr !== pwrInt || this._cache.powerState !== powerState) {
       this._cache.pwr = pwrInt;
-      this.elHudPowerFill.style.width = `${pwrInt}%`;
+      this._cache.powerState = powerState;
+      this.elHudPowerFill.style.width = `${isBoosting ? 100 : pwrInt}%`;
+      this.elHudPowerFill.classList.toggle('is-ready', powerState === 'ready');
+      this.elHudPowerFill.classList.toggle('is-boosting', powerState === 'boosting');
+      if (this.elHudPowerText) {
+        this.elHudPowerText.textContent =
+          powerState === 'boosting' ? 'BOOST!' : powerState === 'ready' ? 'READY' : `${pwrInt}%`;
+        this.elHudPowerText.classList.toggle('is-ready', powerState === 'ready');
+        this.elHudPowerText.classList.toggle('is-boosting', powerState === 'boosting');
+      }
     }
 
-    this.elHudTimingCursor.style.left = `${(player.timingPhase * 100).toFixed(1)}%`;
+    const cursorLeft = `${(player.timingPhase * 100).toFixed(1)}%`;
+    if (this._cache.cursorLeft !== cursorLeft) {
+      this._cache.cursorLeft = cursorLeft;
+      this.elHudTimingCursor.style.left = cursorLeft;
+    }
 
     const showFeedback = player.timingFeedbackTimer > 0 && Boolean(player.timingFeedback);
     if (showFeedback) {
