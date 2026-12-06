@@ -266,6 +266,11 @@ export function drawRiverEnvironment(ctx, level, startIdx, endIdx, minY, maxY, t
   if (level.finishSample && level.finishSample.y >= minY - 120 && level.finishSample.y <= maxY + 120) {
     drawRiverBanner(ctx, level.finishSample, 'FINISH', '#f59e0b');
   }
+
+  // Shoreline distance markers every 500 m
+  if (level.distanceMeters >= 1000) {
+    drawDistanceMarkers(ctx, samples, level.distanceMeters, minY, maxY);
+  }
 }
 
 function drawShorelineFoamEdge(ctx, samples, startIdx, endIdx, timeSec, isRapids = false) {
@@ -562,6 +567,33 @@ function drawBannerBuoy(ctx, x, y, color) {
   ctx.lineWidth = 2.2;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
+}
+
+function drawDistanceMarkers(ctx, samples, totalMeters, minY, maxY) {
+  ctx.save();
+  ctx.font = '700 10px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let m = 500; m < totalMeters - 120; m += 500) {
+    const targetProg = m / totalMeters;
+    const idx = Math.min(samples.length - 1, Math.max(0, Math.round(targetProg * (samples.length - 1))));
+    const s = samples[idx];
+    if (!s || s.y < minY - 80 || s.y > maxY + 80) continue;
+
+    const mx = s.x + s.nx * (s.halfWidth + 24);
+    const my = s.y + s.ny * (s.halfWidth + 24);
+    ctx.fillStyle = 'rgba(7, 25, 33, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(mx - 24, my - 10, 48, 20, 5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 210, 219, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(`${m}m`, mx, my + 0.5);
+  }
+  ctx.restore();
 }
 
 export function drawShorelineProps(ctx, props, theme, minX, maxX, minY, maxY) {
